@@ -4,32 +4,11 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify;
 
-use Attributes\Strictify\Fields\Sensitive;
-use Attributes\Strictify\Internal\ErrorMessages;
 use Attributes\Strictify\Internal\ToDict;
 
 abstract class BaseModel
 {
-    /**
-     * Masks #[Sensitive] properties in debug output (print_r, var_dump,
-     * ...): the dump shows the mask, the property keeps the real value.
-     */
-    public function __debugInfo(): array
-    {
-        $vars = get_object_vars($this);
-
-        foreach ((new \ReflectionClass($this))->getProperties() as $property) {
-            if ($property->isStatic() || ! array_key_exists($property->getName(), $vars)) {
-                continue;
-            }
-
-            if ($property->getAttributes(Sensitive::class) !== []) {
-                $vars[$property->getName()] = ErrorMessages::SENSITIVE_MASK;
-            }
-        }
-
-        return $vars;
-    }
+    protected array $errors = [];
 
     protected function beforeValidation(array $rawData, ModelConfigs $configs): array
     {
