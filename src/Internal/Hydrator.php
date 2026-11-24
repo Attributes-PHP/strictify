@@ -210,28 +210,6 @@ final class Hydrator
 
                 Constraints::checkPlacement($property, $plan);
 
-                $fieldName = FieldNameResolver::resolve($property, $generator);
-
-                // Two properties resolving to the same input key would both
-                // be hydrated from that one key (and one of them would keep
-                // its default), which is never what the model means: an
-                // #[Alias] naming another property, or an alias generator
-                // mapping two names to the same key
-                if (isset($seenFieldNames[$fieldName])) {
-                    $sibling = $seenFieldNames[$fieldName];
-
-                    throw new InvalidBaseModelException(sprintf(
-                        'Properties %s::$%s and %s::$%s both resolve to the input key "%s".',
-                        $sibling['class'],
-                        $sibling['name'],
-                        $property->getDeclaringClass()->getName(),
-                        $property->getName(),
-                        $fieldName
-                    ));
-                }
-
-                $seenFieldNames[$fieldName] = ['class' => $property->getDeclaringClass()->getName(), 'name' => $property->getName()];
-
                 $entries[] = [
                     'property' => $property,
                     'name' => $property->getName(),

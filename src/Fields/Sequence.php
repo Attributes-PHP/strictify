@@ -16,15 +16,8 @@ readonly class Sequence implements Field
 
     public bool $sequential;
 
-    /** 'asc', 'ASC', 'desc', 'DESC' to sort the validated values, or null to keep the input order */
-    public ?string $sorted;
-
-    public function __construct(
-        mixed $of,
-        bool $uniqueValues = false,
-        bool $sequential = true,
-        ?string $sorted = null,
-    ) {
+    public function __construct(mixed $of, bool $uniqueValues = false, bool $sequential = true)
+    {
         if (! (is_int($of) || is_string($of) || $of instanceof Type
             || $of instanceof Sequence || $of instanceof Union || $of instanceof Intersection || $of instanceof Dict)) {
             throw new \TypeError(sprintf(
@@ -50,6 +43,5 @@ readonly class Sequence implements Field
         $this->of = $of;
         $this->uniqueValues = $uniqueValues;
         $this->sequential = $sequential;
-        $this->sorted = $sorted;
     }
 }

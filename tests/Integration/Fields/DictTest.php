@@ -17,8 +17,6 @@ use stdClass;
 use TypeError;
 use ValueError;
 
-use function Attributes\Strictify\validate;
-
 use const Attributes\Strictify\T_FLOAT;
 use const Attributes\Strictify\T_INT;
 use const Attributes\Strictify\T_NULL;
