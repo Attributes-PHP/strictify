@@ -41,7 +41,14 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
  *
  * @throws Exceptions\CallException when a required parameter has no value
  */
-function call(string|callable $function, array $params, array|ArrayAccess $dependencies = []): mixed
+function call(string|callable $function, array $params, array|ArrayAccess $dependencies = [], int $maxDepth = DepthGuard::DEFAULT_LIMIT): mixed
 {
-    return Internal\Caller::call($function, $params, $dependencies);
+    if ($maxDepth < 1) {
+        throw new \ValueError(sprintf(
+            'Argument #4 ($maxDepth) must be greater than 0, %d given',
+            $maxDepth
+        ));
+    }
+
+    return DepthGuard::withLimit($maxDepth, static fn (): mixed => Internal\Caller::call($function, $params, $dependencies));
 }

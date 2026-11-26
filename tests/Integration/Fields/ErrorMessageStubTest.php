@@ -44,7 +44,7 @@ it('documents every ErrorMessage key with the runtime default', function () {
         ->toEqualCanonicalizing(array_keys($runtime))
         ->and($documented)
         ->toBe($runtime);
-})->skip('unnecessary');
+});
 
 it('overrides the message of the constraints added with the parity batch', function (string $key, string $expected) {
     $model = match ($key) {

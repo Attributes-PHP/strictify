@@ -428,9 +428,11 @@ final class ArraySpecValidator
         }
 
         if ($name === Sequence::class) {
-            [$ofValue, , $sequential] = self::findSequenceArguments($arguments);
+            [$ofValue, $uniqueValues, $sequential, $sorted] = self::findSequenceArguments($arguments, $property);
             $spec->isSequence = true;
             $spec->requireSequential = $sequential;
+            $spec->requireUnique = $uniqueValues;
+            $spec->sort = $sorted === null ? null : strtolower($sorted);
             $spec->arms = self::buildValueArms($ofValue, $property, $spec);
 
             return $spec;
@@ -481,6 +483,8 @@ final class ArraySpecValidator
         if ($object instanceof Sequence) {
             $spec->isSequence = true;
             $spec->requireSequential = $object->sequential;
+            $spec->requireUnique = $object->uniqueValues;
+            $spec->sort = $object->sorted === null ? null : strtolower($object->sorted);
             $spec->arms = self::buildValueArms($object->of, $property, $spec);
 
             return $spec;
@@ -567,18 +571,17 @@ final class ArraySpecValidator
     }
 
     /**
-     * Reads the three Sequence arguments by name, falling back to
-     * positional order (of, uniqueValues, sequential).
+     * Reads the four Sequence arguments by name, falling back to
+     * positional order (of, uniqueValues, sequential, sorted).
      *
-     * @return array{mixed, bool, bool}
+     * @return array{mixed, bool, bool, string|null}
      */
-    private static function findSequenceArguments(array $arguments): array
+    private static function findSequenceArguments(array $arguments, ReflectionProperty $property): array
     {
         $ofValue = null;
         $uniqueValues = false;
         $sequential = true;
-
-        $position = 0;
+        $sorted = null;
 
         foreach ($arguments as $name => $value) {
             if (is_int($name)) {
@@ -586,6 +589,7 @@ final class ArraySpecValidator
                     0 => $ofValue = $value,
                     1 => $uniqueValues = (bool) $value,
                     2 => $sequential = (bool) $value,
+                    3 => $sorted = $value,
                     default => null,
                 };
 
@@ -598,10 +602,25 @@ final class ArraySpecValidator
                 $uniqueValues = (bool) $value;
             } elseif (strcasecmp($name, 'sequential') === 0) {
                 $sequential = (bool) $value;
+            } elseif (strcasecmp($name, 'sorted') === 0) {
+                $sorted = $value;
             }
         }
 
-        return [$ofValue, $uniqueValues, $sequential];
+        // A $sorted value the constructor would reject must not be
+        // silently ignored when read from a declaration
+        if ($sorted !== null && ! is_string($sorted)
+            || (is_string($sorted) && ! in_array(strtolower($sorted), ['asc', 'desc'], true))) {
+            throw new \ValueError(sprintf(
+                'Attribute "%s" for property "%s" of class "%s" must declare $sorted as "asc", "ASC", "desc", "DESC" or null, %s given.',
+                strtolower(Sequence::class),
+                $property->getName(),
+                $property->getDeclaringClass()->getName(),
+                is_string($sorted) ? $sorted : Value::typeName($sorted)
+            ));
+        }
+
+        return [$ofValue, $uniqueValues, $sequential, $sorted];
     }
 
     /**
