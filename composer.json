@@ -42,7 +42,8 @@
         "test": [
             "@test:lint",
             "./vendor/bin/pest --colors=always"
-        ]
+        ],
+        "test:mutate": "./vendor/bin/pest --mutate --min=90 --parallel"
     },
     "prefer-stable": true,
     "config": {
