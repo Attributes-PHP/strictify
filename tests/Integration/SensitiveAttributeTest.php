@@ -167,15 +167,21 @@ describe('sensitive properties of every type', function () {
 
         expect($model->toDict())->toBe(['label' => 'visible']);
 
+        // default json mode serializes the sensitive DateTime as a string and the enum as its value
         expect($model->toDict(includeSensitive: true))->toBe([
             'label' => 'visible',
             'when' => '2024-01-02T03:04:05+00:00',
-            'role' => EnumStrThreeValues::One,
+            'role' => 'one',
             'nickname' => null,
             'id' => 42,
             'misc' => ['k' => 1],
             'address' => ['street' => 'Main St', 'city' => 'London'],
         ]);
+
+        // php mode keeps the real objects
+        $php = $model->toDict(includeSensitive: true, mode: 'php');
+        expect($php['when'])->toBe($model->when);
+        expect($php['role'])->toBe(EnumStrThreeValues::One);
 
         expect($model->when)->toBeInstanceOf(DateTime::class);
         expect($model->role)->toBe(EnumStrThreeValues::One);

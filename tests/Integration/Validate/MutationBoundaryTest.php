@@ -114,18 +114,18 @@ describe('Value::toString float precision', function () {
 
 describe('depth guard', function () {
     it('throws a catchable exception past the nesting depth limit', function () {
-        $model = new class extends BaseModel {
-            public array $items;
-        };
-
-        $deep = [];
-        $ref = &$deep;
-        for ($i = 0; $i < 600; $i++) {
-            $ref[] = [];
-            $ref = &$ref[0];
+        $payload = ['label' => 'leaf'];
+        for ($i = 0; $i < 20; $i++) {
+            $payload = ['label' => "n{$i}", 'child' => $payload];
         }
-        unset($ref);
 
-        validate(['items' => $deep], $model, 10);
-    })->throws(\Throwable::class);
+        validate($payload, new MutationBoundaryNode, 10);
+    })->throws(\Attributes\Strictify\Exceptions\MaxDepthException::class, 'Maximum validation nesting depth of 10 exceeded');
 });
+
+class MutationBoundaryNode extends BaseModel
+{
+    public ?string $label = null;
+
+    public ?MutationBoundaryNode $child = null;
+}
