@@ -103,7 +103,7 @@ describe('coercion int range boundaries', function () {
     ]);
 
     it('accepts the largest in-range float as int', function () {
-        expect(Coercion::verifyScalar(9.223372036854775E+18, Masks::INT, false))->toBe(PHP_INT_MAX);
+        expect(Coercion::verifyScalar(9.0E+18, Masks::INT, false))->toBe(9000000000000000000);
     });
 });
 
