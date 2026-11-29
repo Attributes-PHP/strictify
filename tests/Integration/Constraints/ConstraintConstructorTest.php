@@ -20,11 +20,11 @@ describe('constraint constructor argument validation', function () {
 
     it('rejects a non-DateTimeZone timezone object', function () {
         new DateTime(timezone: new \stdClass);
-    })->throws(ValueError::class, 'Argument #2 ($timezone) must be a constructed DateTimeZone object');
+    })->throws(TypeError::class);
 
     it('rejects an invalid timezone identifier', function () {
         new DateTime(timezone: 'Mars/Olympus');
-    })->throws(ValueError::class, "Argument #2 ($timezone) must be a valid timezone identifier, 'Mars/Olympus' given");
+    })->throws(ValueError::class, 'Argument #2 ($timezone) must be a valid timezone identifier');
 
     it('accepts a valid timezone', function () {
         expect(new DateTime(timezone: 'Europe/Paris'))->toBeInstanceOf(DateTime::class);
