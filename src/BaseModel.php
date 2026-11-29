@@ -43,9 +43,21 @@ abstract class BaseModel
      * resolved field names (Alias / aliasGenerator) when $useAlias is set,
      * the raw property names otherwise. #[Sensitive] properties are omitted
      * unless $includeSensitive is set.
+     *
+     * $mode controls value conversion: 'json' (default) formats
+     * DateTimeInterface values as strings and serializes enums to their
+     * backing value (or case name for pure enums); 'php' returns datetimes
+     * and enums as-is. The mode propagates into nested models and arrays.
      */
-    public function toDict(bool $includeSensitive = false, bool $useAlias = false): array
+    public function toDict(bool $includeSensitive = false, bool $useAlias = false, string $mode = 'json'): array
     {
-        return ToDict::serialize($this, $includeSensitive, $useAlias);
+        if ($mode !== 'json' && $mode !== 'php') {
+            throw new \ValueError(sprintf(
+                'BaseModel::toDict(): Argument #3 ($mode) must be "json" or "php", "%s" given',
+                $mode
+            ));
+        }
+
+        return ToDict::serialize($this, $includeSensitive, $useAlias, $mode);
     }
 }
