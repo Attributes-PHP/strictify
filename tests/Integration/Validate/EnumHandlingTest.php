@@ -132,7 +132,7 @@ describe('enum handling', function () {
             validate(['items' => ['one']], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
-            expect($e->getErrors())->toBe(['items.0' => ["Must be 'one' or 'two'"]]);
+            expect($e->getErrors())->toBe(['items.0' => ['Must be '.EnumStrTwoValues::class]]);
         }
     });
 

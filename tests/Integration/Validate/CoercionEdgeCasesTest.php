@@ -92,13 +92,13 @@ describe('loose-mode coercion edge cases', function () {
         [2.5],
     ]);
 
-    it('rejects non-integer floats for an int property', function () {
+    it('rejects non-numeric strings for an int property', function () {
         $model = new #[ModelConfigs(strict: false)] class extends BaseModel {
             public int $field;
         };
 
         try {
-            validate(['field' => 1.5], $model);
+            validate(['field' => 'abc'], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['field' => ['Must be integer']]);

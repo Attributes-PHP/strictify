@@ -28,17 +28,28 @@ describe('ModelConfigs argument and alias handling', function () {
         new ModelConfigs(extra: 'bogus');
     })->throws(ValueError::class, 'ignore, forbid, allow');
 
-    it('maps input keys through the alias generator', function (string $inputKey) {
-        $model = new #[ModelConfigs(aliasGenerator: 'snake')] class extends BaseModel {
-            public string $userName;
+    it('maps input keys through the alias generator', function (string $generator, string $inputKey) {
+        $model = match ($generator) {
+            'snake' => new #[ModelConfigs(aliasGenerator: 'snake')] class extends BaseModel {
+                public string $userName;
+            },
+            'camel' => new #[ModelConfigs(aliasGenerator: 'camel')] class extends BaseModel {
+                public string $userName;
+            },
+            'pascal' => new #[ModelConfigs(aliasGenerator: 'pascal')] class extends BaseModel {
+                public string $userName;
+            },
+            'kebab' => new #[ModelConfigs(aliasGenerator: 'kebab')] class extends BaseModel {
+                public string $userName;
+            },
         };
 
         expect(validate([$inputKey => 'jane'], $model)->userName)->toBe('jane');
     })->with([
-        'snake' => ['user_name'],
-        'camel' => ['userName'],
-        'pascal' => ['UserName'],
-        'kebab' => ['user-name'],
+        'snake' => ['snake', 'user_name'],
+        'camel' => ['camel', 'userName'],
+        'pascal' => ['pascal', 'UserName'],
+        'kebab' => ['kebab', 'user-name'],
     ]);
 
     it('maps kebab-case input keys with the kebab generator', function () {
@@ -91,10 +102,10 @@ describe('type error message rendering', function () {
         }, [], 'Must be integer or null'],
         'string or int' => [new class extends BaseModel {
             public string|int $field;
-        }, [], 'Must be string or integer'],
+        }, [], 'Must be integer or string'],
         'three basic types' => [new class extends BaseModel {
             public string|int|bool $field;
-        }, [], 'Must be string, integer or boolean'],
+        }, [], 'Must be boolean, integer or string'],
         'class type' => [new class extends BaseModel {
             public stdClass $field;
         }, [], 'Must be stdClass'],

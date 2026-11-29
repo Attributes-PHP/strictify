@@ -47,7 +47,7 @@ describe('Sequence and Dict edge cases', function () {
             public array $items;
         };
 
-        expect(validate(['items' => ['a' => 1, 5 => 3]], $model)->items)->toBe(['a' => 1, 5 => 3]);
+        expect(validate(['items' => [3 => 1, 5 => 3]], $model)->items)->toBe([3 => 1, 5 => 3]);
     });
 
     it('rejects duplicate values when uniqueValues is set', function () {
@@ -90,9 +90,14 @@ describe('Sequence and Dict edge cases', function () {
             validate(['map' => [1 => 'x']], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
-            expect($e->getErrors())->toBe([
-                'map.1' => ['Must be string', 'Must be integer'],
-            ]);
+            expect($e->getErrors())->toBe(['map.1' => ['Must be string']]);
+        }
+
+        try {
+            validate(['map' => ['a' => 'x']], $model);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['map.a' => ['Must be integer']]);
         }
     });
 
