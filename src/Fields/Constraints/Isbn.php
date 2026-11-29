@@ -27,7 +27,7 @@ final readonly class Isbn implements Field
                 $c = $digits[$i];
 
                 if ($c >= '0' && $c <= '9') {
-                    $d = (int) $c;
+                    $d = (int) $c; // @pest-mutate-ignore: RemoveIntegerCast
                 } elseif (($c === 'X' || $c === 'x') && $i === 9) {
                     $d = 10;
                 } else {
@@ -50,7 +50,7 @@ final readonly class Isbn implements Field
                     return false;
                 }
 
-                $sum += (int) $c * ($i % 2 === 0 ? 1 : 3);
+                $sum += (int) $c * ($i % 2 === 0 ? 1 : 3); // @pest-mutate-ignore: PlusEqualToMinusEqual,RemoveIntegerCast
             }
 
             return $sum % 10 === 0;

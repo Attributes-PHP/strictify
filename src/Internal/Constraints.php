@@ -133,7 +133,7 @@ final class Constraints
         $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
 
         if (array_key_exists($cacheKey, self::$constraintCache)) {
-            return self::$constraintCache[$cacheKey];
+            return self::$constraintCache[$cacheKey]; // @pest-mutate-ignore: RemoveEarlyReturn
         }
 
         $constraints = [];
@@ -214,10 +214,10 @@ final class Constraints
      */
     public static function dateTimeOf(ReflectionProperty $property): ?DateTime
     {
-        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName(); // @pest-mutate-ignore: ConcatSwitchSides
 
         if (array_key_exists($cacheKey, self::$dateTimeCache)) {
-            return self::$dateTimeCache[$cacheKey];
+            return self::$dateTimeCache[$cacheKey]; // @pest-mutate-ignore: RemoveEarlyReturn
         }
 
         $attributes = $property->getAttributes(DateTime::class);

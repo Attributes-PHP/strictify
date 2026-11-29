@@ -7,8 +7,11 @@ namespace Attributes\Strictify\Tests\Integration\Validate;
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Exceptions\CallException;
 use Attributes\Strictify\Exceptions\ValidationException;
+use Attributes\Strictify\Exceptions\InvalidBaseModelException;
+use Attributes\Strictify\Fields\Constraints\Min;
 use Attributes\Strictify\Fields\ErrorMessage;
 use Attributes\Strictify\Fields\Sequence;
+use Attributes\Strictify\Fields\Union;
 use Attributes\Strictify\ModelConfigs;
 use Attributes\Strictify\Tests\Models\CountableClass;
 use Attributes\Strictify\Tests\Models\IterableCountableClass;
@@ -265,6 +268,28 @@ describe('type hint edge branches', function () {
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toHaveKey('v');
+        }
+    });
+});
+
+describe('misc internal branches', function () {
+    it('renders an empty union arm list as mixed', function () {
+        expect((new Union)->armsExpected())->toBe('mixed');
+    });
+
+    it('wraps a constraint constructor type error with code 0', function () {
+        $model = new class extends BaseModel {
+            #[Min('fifteen')]
+            public int $n;
+        };
+
+        try {
+            validate(['n' => 5], $model);
+            expect(false)->toBeTrue('expected an InvalidBaseModelException');
+        } catch (InvalidBaseModelException $e) {
+            expect($e->getCode())->toBe(0);
+            expect($e->getMessage())->toContain('must be of type int|float, string given');
+            expect($e->getPrevious())->toBeInstanceOf(\TypeError::class);
         }
     });
 });

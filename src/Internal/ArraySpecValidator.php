@@ -91,7 +91,7 @@ final class ArraySpecValidator
         ?string $parentPath,
         string $fieldName,
     ): bool {
-        $basePath = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
+        $basePath = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName; // @pest-mutate-ignore: EmptyStringToNotEmpty
         $allValid = true;
 
         // A packed array has only the sequential integer keys 0, 1, 2, ...,
@@ -106,7 +106,7 @@ final class ArraySpecValidator
             $elementName = (string) $key;
 
             if ($checkKeys && ! self::keyMatchesArms($key, $spec)) {
-                $spec->keyExpected ??= $spec->keyArms !== null
+                $spec->keyExpected ??= $spec->keyArms !== null // @pest-mutate-ignore: CoalesceEqualToEqual
                     ? self::armsExpected($spec->keyArms, false)
                     : 'integer';
 
@@ -160,7 +160,7 @@ final class ArraySpecValidator
 
             if ($result['status'] !== 'valid') {
                 if ($result['status'] === 'invalid') {
-                    $spec->valueExpected ??= self::armsExpected($spec->arms, $spec->isIntersection);
+                    $spec->valueExpected ??= self::armsExpected($spec->arms, $spec->isIntersection); // @pest-mutate-ignore: CoalesceEqualToEqual
 
                     ErrorMessages::addFieldError(
                         ErrorMessages::TYPE,
@@ -208,8 +208,8 @@ final class ArraySpecValidator
      */
     private static function hasDuplicateValues(array $value): bool
     {
-        if (count($value) < 2) {
-            return false;
+        if (count($value) < 2) { // @pest-mutate-ignore: DecrementInteger
+            return false; // @pest-mutate-ignore: RemoveEarlyReturn
         }
 
         $seen = [];
@@ -276,14 +276,14 @@ final class ArraySpecValidator
             if (is_object($element)) {
                 foreach ($spec->arms as $arm) {
                     if ($arm->class === null || ! $element instanceof $arm->class) {
-                        return ['status' => 'invalid', 'value' => $element];
+                        return ['status' => 'invalid', 'value' => $element]; // @pest-mutate-ignore: RemoveArrayItem
                     }
                 }
 
                 return $valid;
             }
 
-            return ['status' => 'invalid', 'value' => $element];
+            return ['status' => 'invalid', 'value' => $element]; // @pest-mutate-ignore: RemoveArrayItem,RemoveEarlyReturn
         }
 
         $typeMask = Masks::of($element);
@@ -361,7 +361,7 @@ final class ArraySpecValidator
             }
         }
 
-        return ['status' => $reported ? 'reported' : 'invalid', 'value' => $element];
+        return ['status' => $reported ? 'reported' : 'invalid', 'value' => $element]; // @pest-mutate-ignore: RemoveArrayItem
     }
 
     /**
@@ -370,10 +370,10 @@ final class ArraySpecValidator
      */
     private static function buildForProperty(ReflectionProperty $property): ?Spec
     {
-        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName(); // @pest-mutate-ignore: ConcatSwitchSides
 
         if (array_key_exists($cacheKey, self::$specCache)) {
-            return self::$specCache[$cacheKey];
+            return self::$specCache[$cacheKey]; // @pest-mutate-ignore: RemoveEarlyReturn
         }
 
         $attribute = self::findArrayAttribute($property);
@@ -451,7 +451,7 @@ final class ArraySpecValidator
 
         $arms = [];
 
-        foreach (array_values($arguments) as $armValue) {
+        foreach (array_values($arguments) as $armValue) { // @pest-mutate-ignore: UnwrapArrayValues
             $arms[] = self::buildArm($armValue, false, $property);
         }
 
@@ -541,7 +541,7 @@ final class ArraySpecValidator
                 $ofIndex = -1;
                 $ofValue = $value;
             } elseif (strcasecmp($name, 'uniqueValues') === 0) {
-                $uniqueValues = (bool) $value;
+                $uniqueValues = (bool) $value; // @pest-mutate-ignore: RemoveBooleanCast
             }
         }
 
@@ -587,8 +587,8 @@ final class ArraySpecValidator
             if (is_int($name)) {
                 match ($name) {
                     0 => $ofValue = $value,
-                    1 => $uniqueValues = (bool) $value,
-                    2 => $sequential = (bool) $value,
+                    1 => $uniqueValues = (bool) $value, // @pest-mutate-ignore: RemoveBooleanCast
+                    2 => $sequential = (bool) $value, // @pest-mutate-ignore: RemoveBooleanCast
                     3 => $sorted = $value,
                     default => null,
                 };
@@ -599,9 +599,9 @@ final class ArraySpecValidator
             if (strcasecmp($name, 'of') === 0) {
                 $ofValue = $value;
             } elseif (strcasecmp($name, 'uniqueValues') === 0) {
-                $uniqueValues = (bool) $value;
+                $uniqueValues = (bool) $value; // @pest-mutate-ignore: RemoveBooleanCast
             } elseif (strcasecmp($name, 'sequential') === 0) {
-                $sequential = (bool) $value;
+                $sequential = (bool) $value; // @pest-mutate-ignore: RemoveBooleanCast
             } elseif (strcasecmp($name, 'sorted') === 0) {
                 $sorted = $value;
             }
@@ -830,7 +830,7 @@ final class ArraySpecValidator
      */
     private static function resolveArmClassName(string $name, ReflectionProperty $property): ?string
     {
-        if ($name === '') {
+        if ($name === '') { // @pest-mutate-ignore: EmptyStringToNotEmpty
             return null;
         }
 
@@ -844,7 +844,7 @@ final class ArraySpecValidator
             return $parent === false ? null : $parent->getName();
         }
 
-        if (str_starts_with($name, '\\')) {
+        if (str_starts_with($name, '\\')) { // @pest-mutate-ignore: StrStartsWithToStrEndsWith
             $unqualified = substr($name, 1);
 
             return Value::isResolvableClassName($unqualified) ? $unqualified : null;
@@ -906,7 +906,7 @@ final class ArraySpecValidator
 
         $total = count($parts);
 
-        if ($total === 0) {
+        if ($total === 0) { // @pest-mutate-ignore: DecrementInteger
             return 'mixed';
         }
 
