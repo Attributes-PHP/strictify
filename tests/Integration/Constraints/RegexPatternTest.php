@@ -34,6 +34,7 @@ describe('Regex constraint validation', function () {
         }
     })->with([
         'aab',
+        'b',
         '',
         42,
         ['a'],

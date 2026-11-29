@@ -26,7 +26,7 @@ describe('Url constraint boundaries', function () {
         'svn+ssh://example.com/repo',
     ]);
 
-    it('rejects invalid URL formats', function (string $value) {
+    it('rejects invalid URL formats', function (mixed $value) {
         $model = new class extends BaseModel {
             #[Url]
             public mixed $value;
