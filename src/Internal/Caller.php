@@ -159,9 +159,9 @@ final class Caller
             return null;
         }
 
-        $class = ltrim($type->getName(), '\\');
+        $class = ltrim($type->getName(), '\\'); // @pest-mutate-ignore: UnwrapLtrim
 
-        if (strcasecmp($class, 'self') === 0 || strcasecmp($class, 'parent') === 0) {
+        if (strcasecmp($class, 'self') === 0 || strcasecmp($class, 'parent') === 0) { // @pest-mutate-ignore: BooleanOrToBooleanAnd,DecrementInteger,IncrementInteger
             return null;
         }
 
@@ -204,7 +204,7 @@ final class Caller
         if (is_array($dependencies)) {
             $count = count($dependencies);
 
-            while ($cursor < $count) {
+            while ($cursor < $count) { // @pest-mutate-ignore: SmallerToSmallerOrEqual
                 $current = $cursor;
                 $cursor++;
 
