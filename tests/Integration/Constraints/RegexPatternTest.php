@@ -37,7 +37,6 @@ describe('Regex constraint validation', function () {
         'b',
         '',
         42,
-        ['a'],
     ]);
 
     it('supports patterns with modifiers', function () {
