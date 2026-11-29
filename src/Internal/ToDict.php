@@ -27,7 +27,7 @@ final class ToDict
      */
     private static array $entryCache = [];
 
-    public static function serialize(BaseModel $model, bool $includeSensitive, bool $useAlias): array
+    public static function serialize(BaseModel $model, bool $includeSensitive, bool $useAlias, string $mode = 'json'): array
     {
         $class = $model::class;
         $configs = ResolvedConfigs::resolve($class);
@@ -60,18 +60,32 @@ final class ToDict
             }
 
             $key = $useAlias ? $entry['fieldName'] : $name;
-            $result[$key] = self::serializeValue($value, $includeSensitive, $useAlias, $property);
+            $result[$key] = self::serializeValue($value, $includeSensitive, $useAlias, $mode, $property);
         }
 
         return $result;
     }
 
     /**
-     * Serializes a single value: DateTimeInterface -> string, BaseModel ->
-     * recursive dict, array -> recurse into elements, else copy.
+     * Serializes a single value: in 'json' mode DateTimeInterface -> string
+     * and enums -> backing value/case name; in 'php' mode both are kept
+     * as-is. BaseModel -> recursive dict, array -> recurse into elements,
+     * else copy.
      */
-    private static function serializeValue(mixed $value, bool $includeSensitive, bool $useAlias, ?ReflectionProperty $property): mixed
+    private static function serializeValue(mixed $value, bool $includeSensitive, bool $useAlias, string $mode, ?ReflectionProperty $property): mixed
     {
+        if ($value instanceof \DateTimeInterface && $mode === 'php') {
+            return $value;
+        }
+
+        if ($value instanceof \UnitEnum) {
+            if ($mode === 'php') {
+                return $value;
+            }
+
+            return $value instanceof \BackedEnum ? $value->value : $value->name;
+        }
+
         if ($value instanceof \DateTimeInterface) {
             $format = self::DEFAULT_OUTPUT_FORMAT;
             $timezone = null;
@@ -103,14 +117,14 @@ final class ToDict
         }
 
         if ($value instanceof BaseModel) {
-            return self::serialize($value, $includeSensitive, $useAlias);
+            return self::serialize($value, $includeSensitive, $useAlias, $mode);
         }
 
         if (is_array($value)) {
             $result = [];
 
             foreach ($value as $key => $element) {
-                $result[$key] = self::serializeValue($element, $includeSensitive, $useAlias, null);
+                $result[$key] = self::serializeValue($element, $includeSensitive, $useAlias, $mode, null);
             }
 
             return $result;
