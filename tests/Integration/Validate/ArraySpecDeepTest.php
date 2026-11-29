@@ -268,7 +268,7 @@ describe('array spec deep branches', function () {
         };
 
         try {
-            validate(['items' => ['one']], $model);
+            validate(['items' => ['three']], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['items.0' => ['Must be '.EnumStrTwoValues::class]]);

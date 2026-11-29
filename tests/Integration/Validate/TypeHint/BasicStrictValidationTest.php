@@ -7,6 +7,9 @@ namespace Attributes\Strictify\Tests\Integration\Validate\TypeHint;
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Exceptions\ValidationException;
 use Attributes\Strictify\ModelConfigs;
+use Attributes\Strictify\Tests\Models\Enums\EnumBasicTwoValues;
+use Attributes\Strictify\Tests\Models\Enums\EnumIntTwoValues;
+use Attributes\Strictify\Tests\Models\Enums\EnumStrTwoValues;
 use DateTime;
 use DateTimeInterface;
 
@@ -191,5 +194,71 @@ describe('type-hint validation (strict mode)', function () {
             validate(['value' => $value], $model);
         })->with('invalid datetime strict')
             ->throws(ValidationException::class);
+    });
+
+    describe('enum types', function () {
+        it('accepts enum case instances in strict mode', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumStrTwoValues $value;
+                };
+
+            $result = validate(['value' => EnumStrTwoValues::Two], $model);
+            expect($result->value)->toBe(EnumStrTwoValues::Two);
+        });
+
+        it('coerces a string backing value to the enum case in strict mode', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumStrTwoValues $value;
+                };
+
+            $result = validate(['value' => 'one'], $model);
+            expect($result->value)->toBe(EnumStrTwoValues::One);
+        });
+
+        it('coerces an int backing value to the enum case in strict mode', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumIntTwoValues $value;
+                };
+
+            $result = validate(['value' => 2], $model);
+            expect($result->value)->toBe(EnumIntTwoValues::Two);
+        });
+
+        it('coerces a case name to a pure enum case in strict mode', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumBasicTwoValues $value;
+                };
+
+            $result = validate(['value' => 'Two'], $model);
+            expect($result->value)->toBe(EnumBasicTwoValues::Two);
+        });
+
+        it('rejects an unknown backing value in strict mode', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumStrTwoValues $value;
+                };
+
+            validate(['value' => 'three'], $model);
+        })->throws(ValidationException::class);
+
+        it('rejects a scalar of the wrong backing type in strict mode', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumStrTwoValues $value;
+                };
+
+            validate(['value' => 1], $model);
+        })->throws(ValidationException::class);
     });
 });

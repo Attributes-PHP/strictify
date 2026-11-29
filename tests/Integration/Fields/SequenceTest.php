@@ -349,3 +349,23 @@ describe('Sequence $uniqueValues', function () {
         expect(validate(['values' => [3, 1, 2]], $model)->values)->toBe([1, 2, 3]);
     });
 });
+
+describe('Sequence enum element coercion', function () {
+    it('coerces backing values to enum cases', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: EnumStrTwoValues::class)]
+            public array $items;
+        };
+
+        expect(validate(['items' => ['one', 'two']], $model)->items)->toBe([EnumStrTwoValues::One, EnumStrTwoValues::Two]);
+    });
+
+    it('rejects unknown backing values', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: EnumStrTwoValues::class)]
+            public array $items;
+        };
+
+        validate(['items' => ['three']], $model);
+    })->throws(ValidationException::class);
+});
