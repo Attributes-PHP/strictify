@@ -246,7 +246,7 @@ final class TypeHintValidator
         if (is_string($value)) {
             foreach ((new \ReflectionEnum($class))->getCases() as $case) {
                 if ($case->name === $value) {
-                    return $case;
+                    return $case->getValue();
                 }
             }
         }
