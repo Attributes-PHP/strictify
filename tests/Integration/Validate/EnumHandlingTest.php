@@ -16,7 +16,7 @@ use Attributes\Strictify\Type;
 
 use function Attributes\Strictify\validate;
 
-describe('enum handling', function () {
+describe('enum handling (scalar coercion, like strictify-ext #62)', function () {
     it('accepts enum instances for pure enums', function () {
         $model = new class extends BaseModel {
             public EnumBasicTwoValues $field;
@@ -26,61 +26,89 @@ describe('enum handling', function () {
         expect($result->field)->toBe(EnumBasicTwoValues::Two);
     });
 
-    it('accepts enum instances for string-backed enums', function () {
+    it('coerces a case name to a pure enum case', function () {
         $model = new class extends BaseModel {
-            public EnumStrTwoValues $field;
+            public EnumBasicTwoValues $field;
         };
 
-        $result = validate(['field' => EnumStrTwoValues::One], $model);
-        expect($result->field)->toBe(EnumStrTwoValues::One);
+        expect(validate(['field' => 'One'], $model)->field)->toBe(EnumBasicTwoValues::One);
     });
 
-    it('accepts enum instances for int-backed enums', function () {
-        $model = new class extends BaseModel {
-            public EnumIntTwoValues $field;
-        };
-
-        $result = validate(['field' => EnumIntTwoValues::Two], $model);
-        expect($result->field)->toBe(EnumIntTwoValues::Two);
-    });
-
-    it('rejects scalars with the case list in the message (pure enum)', function () {
+    it('rejects an unknown pure-enum case name with the case list', function () {
         $model = new class extends BaseModel {
             public EnumBasicTwoValues $field;
         };
 
         try {
-            validate(['field' => 'One'], $model);
+            validate(['field' => 'one'], $model); // case names are case-sensitive
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['field' => ["Must be 'One' or 'Two'"]]);
         }
     });
 
-    it('rejects scalars with the case list in the message (string-backed enum)', function () {
+    it('coerces a string backing value to a string-backed enum case', function () {
+        $model = new class extends BaseModel {
+            public EnumStrTwoValues $field;
+        };
+
+        expect(validate(['field' => 'one'], $model)->field)->toBe(EnumStrTwoValues::One);
+        expect(validate(['field' => EnumStrTwoValues::Two], $model)->field)->toBe(EnumStrTwoValues::Two);
+    });
+
+    it('rejects an unknown backing value with the case list', function () {
         $model = new class extends BaseModel {
             public EnumStrTwoValues $field;
         };
 
         try {
-            validate(['field' => 'one'], $model);
+            validate(['field' => 'three'], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['field' => ["Must be 'one' or 'two'"]]);
         }
     });
 
-    it('rejects scalars with the case list in the message (int-backed enum)', function () {
+    it('rejects a scalar of the wrong backing type', function () {
+        $model = new class extends BaseModel {
+            public EnumStrTwoValues $field;
+        };
+
+        try {
+            validate(['field' => 1], $model);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['field' => ["Must be 'one' or 'two'"]]);
+        }
+    });
+
+    it('coerces an int backing value to an int-backed enum case', function () {
+        $model = new class extends BaseModel {
+            public EnumIntTwoValues $field;
+        };
+
+        expect(validate(['field' => 2], $model)->field)->toBe(EnumIntTwoValues::Two);
+    });
+
+    it('rejects a string for an int-backed enum', function () {
         $model = new class extends BaseModel {
             public EnumIntTwoValues $field;
         };
 
         try {
-            validate(['field' => 99], $model);
+            validate(['field' => '1'], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['field' => ['Must be 1 or 2']]);
         }
+    });
+
+    it('coerces scalars to enum cases in strict mode too', function () {
+        $model = new #[\Attributes\Strictify\ModelConfigs(strict: true)] class extends BaseModel {
+            public EnumStrTwoValues $field;
+        };
+
+        expect(validate(['field' => 'two'], $model)->field)->toBe(EnumStrTwoValues::Two);
     });
 
     it('accepts null for a nullable enum property', function () {
@@ -109,7 +137,7 @@ describe('enum handling', function () {
             public EnumStrOneValue|EnumStrTwoValues $field;
         };
 
-        expect(validate(['field' => EnumStrTwoValues::Two], $model)->field)->toBe(EnumStrTwoValues::Two);
+        expect(validate(['field' => 'two'], $model)->field)->toBe(EnumStrTwoValues::Two);
 
         try {
             validate(['field' => 'nope'], $model);
@@ -119,30 +147,30 @@ describe('enum handling', function () {
         }
     });
 
-    it('validates enum elements inside a Sequence', function () {
+    it('coerces backing values of enum elements inside a Sequence', function () {
         $model = new class extends BaseModel {
             #[Sequence(of: EnumStrTwoValues::class)]
             public array $items;
         };
 
-        expect(validate(['items' => [EnumStrTwoValues::One, EnumStrTwoValues::Two]], $model)->items)
-            ->toBe([EnumStrTwoValues::One, EnumStrTwoValues::Two]);
+        expect(validate(['items' => ['one', 'two', EnumStrTwoValues::One]], $model)->items)
+            ->toBe([EnumStrTwoValues::One, EnumStrTwoValues::Two, EnumStrTwoValues::One]);
 
         try {
-            validate(['items' => ['one']], $model);
+            validate(['items' => ['three']], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['items.0' => ['Must be '.EnumStrTwoValues::class]]);
         }
     });
 
-    it('validates enum arms of a Sequence of union', function () {
+    it('coerces enum arms of a Sequence of union', function () {
         $model = new class extends BaseModel {
             #[Sequence(of: new Union(Type::int, EnumStrTwoValues::class))]
             public array $items;
         };
 
-        expect(validate(['items' => [3, EnumStrTwoValues::One]], $model)->items)
+        expect(validate(['items' => [3, 'one']], $model)->items)
             ->toBe([3, EnumStrTwoValues::One]);
     });
 });

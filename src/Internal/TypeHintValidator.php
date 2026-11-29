@@ -206,12 +206,48 @@ final class TypeHintValidator
             return $value;
         }
 
+        if (enum_exists($class)) {
+            // Coerce scalars to enum cases in both strict and loose mode,
+            // like the string-to-DateTime coercion: backed enums resolve by
+            // backing value, pure enums by case name
+            return self::coerceEnum($value, $class);
+        }
+
         if ($arm['baseModel'] && is_array($value)) {
             $model = (new ReflectionClass($class))->newInstanceWithoutConstructor();
             $nestedPath = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
 
             if (Hydrator::validateModel($value, $model, ResolvedConfigs::resolve($class), $errors, $nestedPath)) {
                 return $model;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolves a scalar to an enum case: the backing value for backed enums
+     * (string or int) and the case name for pure enums. Returns null when
+     * the value matches no case or has the wrong scalar type.
+     */
+    private static function coerceEnum(mixed $value, string $class): ?\UnitEnum
+    {
+        if (is_subclass_of($class, \BackedEnum::class)) {
+            $backingType = (string) (new \ReflectionEnum($class))->getBackingType();
+
+            if (($backingType === 'string' && ! is_string($value))
+                || ($backingType === 'int' && ! is_int($value))) {
+                return null;
+            }
+
+            return $class::tryFrom($value);
+        }
+
+        if (is_string($value)) {
+            foreach ((new \ReflectionEnum($class))->getCases() as $case) {
+                if ($case->name === $value) {
+                    return $case;
+                }
             }
         }
 
