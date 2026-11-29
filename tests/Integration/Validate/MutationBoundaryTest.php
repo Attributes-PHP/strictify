@@ -111,3 +111,21 @@ describe('Value::toString float precision', function () {
         [123.456, '123.456'],
     ]);
 });
+
+describe('depth guard', function () {
+    it('throws a catchable exception past the nesting depth limit', function () {
+        $model = new class extends BaseModel {
+            public array $items;
+        };
+
+        $deep = [];
+        $ref = &$deep;
+        for ($i = 0; $i < 600; $i++) {
+            $ref[] = [];
+            $ref = &$ref[0];
+        }
+        unset($ref);
+
+        validate(['items' => $deep], $model, 10);
+    })->throws(\Throwable::class);
+});
