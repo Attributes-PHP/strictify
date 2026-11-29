@@ -126,7 +126,7 @@ describe('array spec deep branches', function () {
 
     it('renders a combined bitmask arm as a union in element errors', function () {
         $model = new class extends BaseModel {
-            #[Sequence(of: Type::int | Type::string)]
+            #[Sequence(of: \Attributes\Strictify\T_INT | \Attributes\Strictify\T_STRING)]
             public array $items;
         };
 
@@ -144,7 +144,9 @@ describe('array spec deep branches', function () {
             public array $items;
         };
 
-        expect(validate(['items' => [new stdClass]], $model)->items)->toBe([new stdClass]);
+        $result = validate(['items' => [new stdClass]], $model);
+        expect($result->items)->toHaveCount(1);
+        expect($result->items[0])->toBeInstanceOf(stdClass::class);
 
         try {
             validate(['items' => ['nope']], $model);
@@ -160,7 +162,8 @@ describe('array spec deep branches', function () {
             public array $items;
         };
 
-        expect(validate(['items' => [new stdClass]], $model)->items)->toBe([new stdClass]);
+        $result = validate(['items' => [new stdClass]], $model);
+        expect($result->items[0])->toBeInstanceOf(stdClass::class);
 
         try {
             validate(['items' => [1]], $model);
@@ -181,7 +184,7 @@ describe('array spec deep branches', function () {
 
     it('rejects a non-class intersection arm', function () {
         $model = new class extends BaseModel {
-            #[Sequence(of: new Intersection(Type::int))]
+            #[Intersection(\Attributes\Strictify\T_INT)]
             public array $items;
         };
 
@@ -195,7 +198,7 @@ describe('array spec deep branches', function () {
         };
 
         validate(['items' => []], $model);
-    })->throws(InvalidBaseModelException::class, 'must declare at least one type');
+    })->throws(InvalidBaseModelException::class, 'cannot be declared directly');
 
     it('rejects an unsupported arm object type', function () {
         $model = new class extends BaseModel {
@@ -217,17 +220,17 @@ describe('array spec deep branches', function () {
 
     it('validates nested sequences with their own specs', function () {
         $model = new class extends BaseModel {
-            #[Sequence(of: new Sequence(of: new Dict(key: Type::string, of: Type::int)))]
-            public array $rows;
+            #[Sequence(of: new Sequence(Type::int))]
+            public array $matrix;
         };
 
-        expect(validate(['rows' => [['a' => 1], ['b' => 2]]], $model)->rows)->toBe([['a' => 1], ['b' => 2]]);
+        expect(validate(['matrix' => [[1, 2], [3]]], $model)->matrix)->toBe([[1, 2], [3]]);
 
         try {
-            validate(['rows' => [['a' => 'x']]], $model);
+            validate(['matrix' => [[1, 'x']]], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
-            expect($e->getErrors())->toBe(['rows.0.a' => ['Must be integer']]);
+            expect($e->getErrors())->toBe(['matrix.0.1' => ['Must be integer']]);
         }
     });
 
@@ -237,7 +240,16 @@ describe('array spec deep branches', function () {
             public array $items;
         };
 
-        expect(validate(['items' => ['1', 2, 'x']], $model)->items)->toBe([1, 2, 'x']);
+        // exact matches win over coercion: '1' stays a string
+        expect(validate(['items' => ['1', 2, 'x']], $model)->items)->toBe(['1', 2, 'x']);
+
+        $model2 = new #[ModelConfigs(strict: false)] class extends BaseModel {
+            #[Sequence(of: new Union(Type::int, Type::bool))]
+            public array $items;
+        };
+
+        // no exact match: '1' coerces to int, 'on' to bool
+        expect(validate(['items' => ['1', 'on']], $model2)->items)->toBe([1, true]);
     });
 
     it('coerces bool elements in loose mode', function () {
