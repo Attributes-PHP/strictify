@@ -120,7 +120,7 @@ describe('Union attribute array data validation', function () {
         }
     });
 
-    it('accepts enum cases for an enum arm and rejects scalars', function () {
+    it('accepts enum cases and backing-value strings for an enum arm', function () {
         $model = new
             #[ModelConfigs(strict: false)]
             class extends BaseModel {
@@ -128,11 +128,11 @@ describe('Union attribute array data validation', function () {
                 public array $items;
             };
 
-        $result = validate(['items' => [EnumStrTwoValues::One, 3]], $model);
-        expect($result->items)->toBe([EnumStrTwoValues::One, 3]);
+        $result = validate(['items' => [EnumStrTwoValues::One, 'two', 3]], $model);
+        expect($result->items)->toBe([EnumStrTwoValues::One, EnumStrTwoValues::Two, 3]);
 
         try {
-            validate(['items' => ['one']], $model);
+            validate(['items' => ['three']], $model);
             expect(false)->toBeTrue();
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe([
