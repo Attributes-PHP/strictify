@@ -133,7 +133,8 @@ describe('Masks', function () {
     it('maps runtime values to masks', function (mixed $value, int $mask) {
         expect(Masks::of($value))->toBe($mask);
     })->with([
-        [true, Masks::BOOL],
+        [true, Masks::TRUE],
+        [false, Masks::FALSE],
         [1, Masks::INT],
         [1.5, Masks::FLOAT],
         ['x', Masks::STRING],
@@ -192,7 +193,7 @@ describe('Coercion::verifyScalar', function () {
         ['1.5', Masks::FLOAT, 1.5],
         ['abc', Masks::STRING, 'abc'],
         ['abc', Masks::INT, null],
-        [1.5, Masks::INT, null],
+        [1.5, Masks::INT, 1],  // engine weak float->int conversion (with deprecation)
         [[], Masks::INT, null],
     ]);
 
