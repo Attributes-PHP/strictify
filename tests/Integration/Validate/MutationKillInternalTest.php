@@ -168,7 +168,8 @@ describe('value rendering in error messages', function () {
         'nan' => [NAN, 'NAN'],
         'inf' => [INF, 'INF'],
         'negative inf' => [-INF, '-INF'],
-        'third' => [1 / 3, '0.33333333333333331'],
+        'third' => [1 / 3, '0.3333333333333333'],
+        'needs 17 digits' => [0.1 + 0.2, '0.30000000000000004'],
         'one half' => [0.5, '0.5'],
     ]);
 });
