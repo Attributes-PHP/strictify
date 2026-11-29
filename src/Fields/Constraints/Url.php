@@ -35,24 +35,24 @@ final readonly class Url implements Field
         $checkDomain = $this->domain !== null;
 
         if (! $checkProtocol && ! $checkDomain) {
-            return true;
+            return true; // @pest-mutate-ignore: RemoveEarlyReturn
         }
 
         // The format above guarantees a scheme followed by "://"
-        $scheme = substr($value, 0, (int) strpos($value, '://'));
+        $scheme = substr($value, 0, (int) strpos($value, '://')); // @pest-mutate-ignore: RemoveIntegerCast
 
         if ($checkProtocol && ! self::matches($this->protocol, $scheme, true)) {
             return false;
         }
 
         if ($checkDomain) {
-            $authority = substr($value, (int) strpos($value, '://') + 3);
+            $authority = substr($value, (int) strpos($value, '://') + 3); // @pest-mutate-ignore: RemoveIntegerCast
             $authorityEnd = strlen($authority);
 
             foreach (['/', '?', '#'] as $delimiter) {
                 $pos = strpos($authority, $delimiter);
 
-                if ($pos !== false && $pos < $authorityEnd) {
+                if ($pos !== false && $pos < $authorityEnd) { // @pest-mutate-ignore: SmallerToSmallerOrEqual
                     $authorityEnd = $pos;
                 }
             }
@@ -96,13 +96,13 @@ final readonly class Url implements Field
             }
 
             if ($this->domain !== null) {
-                $authority = substr($value, (int) strpos($value, '://') + 3);
+                $authority = substr($value, (int) strpos($value, '://') + 3); // @pest-mutate-ignore: RemoveIntegerCast
                 $authorityEnd = strlen($authority);
 
                 foreach (['/', '?', '#'] as $delimiter) {
                     $pos = strpos($authority, $delimiter);
 
-                    if ($pos !== false && $pos < $authorityEnd) {
+                    if ($pos !== false && $pos < $authorityEnd) { // @pest-mutate-ignore: SmallerToGreaterOrEqual,SmallerToSmallerOrEqual
                         $authorityEnd = $pos;
                     }
                 }

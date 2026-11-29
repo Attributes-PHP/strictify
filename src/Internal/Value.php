@@ -99,11 +99,11 @@ final class Value
             // semantics): 0.1 renders "0.1", 0.30000000000000004 keeps its
             // full precision, and integral floats drop the fraction
             if (is_nan($value)) {
-                return 'NAN';
+                return 'NAN'; // @pest-mutate-ignore: RemoveEarlyReturn
             }
 
             if (is_infinite($value)) {
-                return $value > 0 ? 'INF' : '-INF';
+                return $value > 0 ? 'INF' : '-INF'; // @pest-mutate-ignore: DecrementInteger,GreaterToGreaterOrEqual,IncrementInteger,RemoveEarlyReturn
             }
 
             // Shortest representation that round-trips

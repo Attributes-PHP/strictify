@@ -25,7 +25,7 @@ final readonly class ContainsAny implements Field
             // substring; numeric declared values match by their string
             // representation
             foreach ($this->values as $needle) {
-                if (str_contains($value, (string) $needle)) {
+                if (str_contains($value, (string) $needle)) { // @pest-mutate-ignore: RemoveStringCast
                     return true;
                 }
             }

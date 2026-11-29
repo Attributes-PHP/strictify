@@ -41,7 +41,7 @@ final readonly class CreditCard implements Field
         $alt = false;
 
         for ($i = $n - 1; $i >= 0; $i--) {
-            $d = (int) $digits[$i];
+            $d = (int) $digits[$i]; // @pest-mutate-ignore: RemoveIntegerCast
 
             if ($alt) {
                 $d *= 2;

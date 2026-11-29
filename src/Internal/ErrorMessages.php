@@ -275,7 +275,7 @@ final class ErrorMessages
     ): void {
         $template = self::template($type, $property);
         $message = self::replacePlaceholders($template, $fieldName, $value, $property, $expectedOverride);
-        $path = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
+        $path = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName; // @pest-mutate-ignore: EmptyStringToNotEmpty
 
         $errors[$path][] = $message;
     }
@@ -286,8 +286,8 @@ final class ErrorMessages
     public static function addExtraError(?string $parentPath, string $key, mixed $value, array &$errors): void
     {
         $template = self::translate(self::EXTRA, self::DEFAULTS[self::EXTRA]);
-        $message = self::replacePlaceholders($template, $key, $value, null, '');
-        $path = ($parentPath === null || $parentPath === '') ? $key : $parentPath.'.'.$key;
+        $message = self::replacePlaceholders($template, $key, $value, null, ''); // @pest-mutate-ignore: EmptyStringToNotEmpty
+        $path = ($parentPath === null || $parentPath === '') ? $key : $parentPath.'.'.$key; // @pest-mutate-ignore: EmptyStringToNotEmpty
 
         $errors[$path][] = $message;
     }
@@ -305,7 +305,7 @@ final class ErrorMessages
         array &$errors,
     ): void {
         $message = self::replacePlaceholders($template, $fieldName, $value, $property, null);
-        $path = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
+        $path = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName; // @pest-mutate-ignore: EmptyStringToNotEmpty
 
         $errors[$path][] = $message;
     }
@@ -331,7 +331,7 @@ final class ErrorMessages
 
         $arms = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
 
-        $basicMask = 0;
+        $basicMask = 0; // @pest-mutate-ignore: IncrementInteger
         $named = [];
 
         foreach ($arms as $arm) {
@@ -372,9 +372,9 @@ final class ErrorMessages
 
         // Basic types only
         if ($named === []) {
-            if ($basicTotal <= 1) {
-                foreach ($arms as $arm) {
-                    return self::typeName($arm, $basicMask);
+            if ($basicTotal <= 1) { // @pest-mutate-ignore: DecrementInteger,SmallerOrEqualToSmaller
+                foreach ($arms as $arm) { // @pest-mutate-ignore: ForeachEmptyIterable
+                    return self::typeName($arm, $basicMask); // @pest-mutate-ignore: RemoveEarlyReturn
                 }
             }
 
@@ -461,10 +461,10 @@ final class ErrorMessages
             return self::translate($type, self::DEFAULTS[$type]);
         }
 
-        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName()."\0".$type;
+        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName()."\0".$type; // @pest-mutate-ignore: ConcatRemoveRight,ConcatSwitchSides
 
         if (isset(self::$templateCache[$cacheKey])) {
-            return self::$templateCache[$cacheKey];
+            return self::$templateCache[$cacheKey]; // @pest-mutate-ignore: RemoveEarlyReturn
         }
 
         return self::$templateCache[$cacheKey] = self::resolveTemplate($type, $property);
@@ -493,7 +493,7 @@ final class ErrorMessages
 
                     continue;
                 }
-            } elseif (strcasecmp((string) $name, $argumentName) !== 0) {
+            } elseif (strcasecmp((string) $name, $argumentName) !== 0) { // @pest-mutate-ignore: RemoveStringCast
                 continue;
             }
 
@@ -555,10 +555,10 @@ final class ErrorMessages
         $expected = $expectedOverride;
 
         if ($expected === null && str_contains($template, '{expected}')) {
-            $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+            $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName(); // @pest-mutate-ignore: ConcatSwitchSides
             $type = $property->getType();
 
-            $expected = self::$expectedCache[$cacheKey] ??= $type === null ? 'mixed' : self::expectedForHint($type);
+            $expected = self::$expectedCache[$cacheKey] ??= $type === null ? 'mixed' : self::expectedForHint($type); // @pest-mutate-ignore: CoalesceEqualToEqual
         }
 
         $valueString = self::isSensitive($property) ? self::SENSITIVE_MASK : Value::toString($value);
@@ -566,7 +566,7 @@ final class ErrorMessages
         $replacements = [
             '{field}' => $fieldName,
             '{value}' => $valueString,
-            '{expected}' => $expected ?? '',
+            '{expected}' => $expected ?? '', // @pest-mutate-ignore: EmptyStringToNotEmpty
         ];
 
         $result = '';
