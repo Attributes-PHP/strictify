@@ -12,8 +12,7 @@ final readonly class MacAddress implements Field
 {
     public function validate(mixed $value): bool
     {
-        return is_string($value)
-            && preg_match('~^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$~', $value) === 1;
+        return is_string($value) && preg_match('~^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$~', $value) === 1;
     }
 
     /**

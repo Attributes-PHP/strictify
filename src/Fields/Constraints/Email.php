@@ -22,10 +22,10 @@ final readonly class Email implements Field
             $allowed = is_array($domain) ? $domain : [$domain];
 
             foreach ($allowed as $entry) {
-                if (! is_string($entry)) {
+                if (!is_string($entry)) {
                     throw new \TypeError(sprintf(
                         'Attributes\Strictify\Fields\Constraints\Email::__construct(): Argument #1 ($domain) must contain only strings, %s given',
-                        Value::typeName($entry)
+                        Value::typeName($entry),
                     ));
                 }
             }
@@ -36,7 +36,7 @@ final readonly class Email implements Field
 
     public function validate(mixed $value): bool
     {
-        if (! is_string($value) || preg_match(self::PATTERN, $value) !== 1) {
+        if (!is_string($value) || preg_match(self::PATTERN, $value) !== 1) {
             return false;
         }
 
@@ -44,7 +44,7 @@ final readonly class Email implements Field
         // more characters, and #[Domain] rejects one-letter TLDs already
         $lastDot = strrpos($value, '.');
 
-        if ($lastDot === false || strlen($value) - $lastDot - 1 < 2) {
+        if ($lastDot === false || (strlen($value) - $lastDot - 1) < 2) {
             return false;
         }
 
@@ -75,9 +75,13 @@ final readonly class Email implements Field
      */
     public function error(mixed $value): array
     {
-        if (is_string($value) && preg_match(self::PATTERN, $value) === 1
-            && (strrpos($value, '.') !== false && strlen($value) - strrpos($value, '.') - 1 >= 2)
-            && $this->domain !== null) {
+        if (
+            is_string($value)
+            && preg_match(self::PATTERN, $value) === 1
+            && strrpos($value, '.') !== false
+            && (strlen($value) - strrpos($value, '.') - 1) >= 2
+            && $this->domain !== null
+        ) {
             $allowed = is_array($this->domain) ? $this->domain : [$this->domain];
 
             return [ErrorMessages::EMAIL_DOMAIN, Value::listString($allowed)];

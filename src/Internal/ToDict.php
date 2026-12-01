@@ -27,8 +27,12 @@ final class ToDict
      */
     private static array $entryCache = [];
 
-    public static function serialize(BaseModel $model, bool $includeSensitive, bool $useAlias, string $mode = 'json'): array
-    {
+    public static function serialize(
+        BaseModel $model,
+        bool $includeSensitive,
+        bool $useAlias,
+        string $mode = 'json',
+    ): array {
         $class = $model::class;
         $configs = ResolvedConfigs::resolve($class);
         $generator = $useAlias ? $configs->aliasGenerator : null;
@@ -36,7 +40,7 @@ final class ToDict
         $result = [];
 
         foreach (self::entries($class, $generator) as $entry) {
-            if ($entry['sensitive'] && ! $includeSensitive) {
+            if ($entry['sensitive'] && !$includeSensitive) {
                 continue;
             }
 
@@ -46,13 +50,13 @@ final class ToDict
             if (self::hasHooks($property)) {
                 // Hooked (incl. virtual) properties are read through the
                 // engine so the get hook runs
-                if (! $property->isVirtual() && ! $property->isInitialized($model)) {
+                if (!$property->isVirtual() && !$property->isInitialized($model)) {
                     continue;
                 }
 
                 $value = $model->{$name};
             } else {
-                if (! $property->isInitialized($model)) {
+                if (!$property->isInitialized($model)) {
                     continue;
                 }
 
@@ -72,8 +76,13 @@ final class ToDict
      * as-is. BaseModel -> recursive dict, array -> recurse into elements,
      * else copy.
      */
-    private static function serializeValue(mixed $value, bool $includeSensitive, bool $useAlias, string $mode, ?ReflectionProperty $property): mixed
-    {
+    private static function serializeValue(
+        mixed $value,
+        bool $includeSensitive,
+        bool $useAlias,
+        string $mode,
+        ?ReflectionProperty $property,
+    ): mixed {
         if ($value instanceof \DateTimeInterface && $mode === 'php') {
             return $value;
         }
@@ -141,7 +150,7 @@ final class ToDict
      */
     private static function entries(string $class, ?string $generator): array
     {
-        $cacheKey = $class."\0".(string) $generator;
+        $cacheKey = $class . "\0" . (string) $generator;
 
         if (isset(self::$entryCache[$cacheKey])) {
             return self::$entryCache[$cacheKey];

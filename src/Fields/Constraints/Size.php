@@ -25,7 +25,7 @@ final readonly class Size implements Field
         $hasMin = $this->min !== null;
         $hasMax = $this->max !== null;
 
-        if (! $hasMin && ! $hasMax) {
+        if (!$hasMin && !$hasMax) {
             return true;
         }
 
@@ -41,7 +41,7 @@ final readonly class Size implements Field
             return false;
         }
 
-        return ! ($hasMax && $size > $this->max);
+        return !($hasMax && $size > $this->max);
     }
 
     /**
@@ -88,13 +88,13 @@ final readonly class Size implements Field
         $hasMax = $this->max !== null;
 
         if ($hasMin && $hasMax) {
-            return 'between '.$this->min.' and '.$this->max;
+            return 'between ' . $this->min . ' and ' . $this->max;
         }
 
         if ($hasMin) {
-            return 'of at least '.$this->min;
+            return 'of at least ' . $this->min;
         }
 
-        return 'of at most '.$this->max;
+        return 'of at most ' . $this->max;
     }
 }

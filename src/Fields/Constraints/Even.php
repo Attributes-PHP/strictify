@@ -13,7 +13,7 @@ final readonly class Even implements Field
     public function validate(mixed $value): bool
     {
         if (is_int($value)) {
-            return $value % 2 === 0;
+            return ($value % 2) === 0;
         }
 
         return is_float($value) && fmod($value, 2.0) === 0.0;

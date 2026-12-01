@@ -10,9 +10,10 @@ use Attributes\Strictify\Internal\ErrorMessages;
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_PARAMETER)]
 final readonly class Version implements Field
 {
-    private const PATTERN = '~^[vV]?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)'
-        .'(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?'
-        .'(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$~';
+    private const PATTERN =
+        '~^[vV]?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)'
+            . '(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?'
+            . '(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$~';
 
     public function validate(mixed $value): bool
     {

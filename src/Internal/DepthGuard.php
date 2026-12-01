@@ -31,7 +31,7 @@ final class DepthGuard
         if (self::$depth >= self::$limit) {
             throw new MaxDepthException(sprintf(
                 'Maximum validation nesting depth of %d exceeded: the payload nests models or arrays too deeply.',
-                self::$limit
+                self::$limit,
             ));
         }
 

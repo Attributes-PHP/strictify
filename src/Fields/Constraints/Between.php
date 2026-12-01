@@ -34,9 +34,9 @@ final readonly class Between implements Field
      */
     public function error(mixed $value): array
     {
-        $expected = Value::toString($this->min).' and '.Value::toString($this->max);
+        $expected = Value::toString($this->min) . ' and ' . Value::toString($this->max);
 
-        return [(is_int($value) || is_float($value)) ? ErrorMessages::BETWEEN : ErrorMessages::BETWEEN_TYPE, $expected];
+        return [is_int($value) || is_float($value) ? ErrorMessages::BETWEEN : ErrorMessages::BETWEEN_TYPE, $expected];
     }
 
     /**
@@ -55,7 +55,7 @@ final readonly class Between implements Field
             return sprintf(
                 '$min (%s) must be less than or equal to $max (%s).',
                 Value::toString($this->min),
-                Value::toString($this->max)
+                Value::toString($this->max),
             );
         }
 

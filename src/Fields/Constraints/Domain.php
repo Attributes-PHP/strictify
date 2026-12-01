@@ -12,8 +12,10 @@ final readonly class Domain implements Field
 {
     public function validate(mixed $value): bool
     {
-        return is_string($value)
-            && preg_match('~^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,}$~', $value) === 1;
+        return (
+            is_string($value)
+            && preg_match('~^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,}$~', $value) === 1
+        );
     }
 
     /**

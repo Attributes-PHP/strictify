@@ -12,7 +12,7 @@ final readonly class Json implements Field
 {
     public function validate(mixed $value): bool
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return false;
         }
 

@@ -12,7 +12,7 @@ final readonly class CreditCard implements Field
 {
     public function validate(mixed $value): bool
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return false;
         }
 
@@ -52,10 +52,10 @@ final readonly class CreditCard implements Field
             }
 
             $sum += $d;
-            $alt = ! $alt;
+            $alt = !$alt;
         }
 
-        return $sum % 10 === 0;
+        return ($sum % 10) === 0;
     }
 
     /**

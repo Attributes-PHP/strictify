@@ -12,8 +12,10 @@ final readonly class AlphaDash implements Field
 {
     public function validate(mixed $value): bool
     {
-        return is_string($value)
-            && strspn($value, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_') === strlen($value);
+        return (
+            is_string($value)
+            && strspn($value, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_') === strlen($value)
+        );
     }
 
     /**

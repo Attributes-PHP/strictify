@@ -49,8 +49,11 @@ final class Hydrator
         $hooksOverridden = self::overridesHooks($class);
 
         if ($hooksOverridden) {
-            $result = (new ReflectionMethod($model, 'beforeValidation'))
-                ->invoke($model, $rawData, $configs->toModelConfigs());
+            $result = (new ReflectionMethod($model, 'beforeValidation'))->invoke(
+                $model,
+                $rawData,
+                $configs->toModelConfigs(),
+            );
 
             if (is_array($result)) {
                 $rawData = $result;
@@ -59,13 +62,12 @@ final class Hydrator
 
         $errors = [];
 
-        if (! self::validateModel($rawData, $model, $configs, $errors, null)) {
+        if (!self::validateModel($rawData, $model, $configs, $errors, null)) {
             throw new ValidationException($errors);
         }
 
         if ($hooksOverridden) {
-            (new ReflectionMethod($model, 'afterValidation'))
-                ->invoke($model, $rawData, $configs->toModelConfigs());
+            (new ReflectionMethod($model, 'afterValidation'))->invoke($model, $rawData, $configs->toModelConfigs());
         }
 
         return $model;
@@ -101,17 +103,24 @@ final class Hydrator
         array &$errors,
         ?string $parentPath,
     ): bool {
-        $cacheKey = $model::class."\0".(string) $configs->aliasGenerator;
+        $cacheKey = $model::class . "\0" . (string) $configs->aliasGenerator;
 
         foreach (self::entriesFor($cacheKey, $model::class, $configs->aliasGenerator) as $entry) {
             $fieldName = $entry['fieldName'];
 
-            if (! array_key_exists($fieldName, $rawData)) {
+            if (!array_key_exists($fieldName, $rawData)) {
                 if ($entry['hasDefault']) {
                     continue;
                 }
 
-                ErrorMessages::addFieldError(ErrorMessages::REQUIRED, $parentPath, $fieldName, $entry['property'], null, $errors);
+                ErrorMessages::addFieldError(
+                    ErrorMessages::REQUIRED,
+                    $parentPath,
+                    $fieldName,
+                    $entry['property'],
+                    null,
+                    $errors,
+                );
 
                 if ($configs->stopAtFirstError) {
                     return false;
@@ -126,15 +135,29 @@ final class Hydrator
             // constraints and the written property see the normalized
             // value. Strings bound for non-string hints (e.g. DateTime
             // coercion) are left untouched.
-            if (is_string($value)
+            if (
+                is_string($value)
                 && ($configs->strToLower || $configs->strToUpper || $configs->stripWhitespace)
-                && ($entry['plan']->untyped || $entry['plan']->mixed || ($entry['plan']->basicMask & Masks::STRING) !== 0)) {
+                && (
+                    $entry['plan']->untyped
+                    || $entry['plan']->mixed
+                    || ($entry['plan']->basicMask & Masks::STRING) !== 0
+                )
+            ) {
                 $value = self::transformString($value, $configs);
             }
 
-            $result = TypeHintValidator::validate($value, $entry['property'], $configs, $errors, $parentPath, $fieldName, $entry['plan']);
+            $result = TypeHintValidator::validate(
+                $value,
+                $entry['property'],
+                $configs,
+                $errors,
+                $parentPath,
+                $fieldName,
+                $entry['plan'],
+            );
 
-            if (! $result['ok']) {
+            if (!$result['ok']) {
                 if ($configs->stopAtFirstError) {
                     return false;
                 }
@@ -151,7 +174,15 @@ final class Hydrator
             $constraintsValid = true;
 
             foreach ($entry['constraints'] as $constraint) {
-                if (! Constraints::run($constraint, $value, $parentPath, $fieldName, $entry['property'], $configs, $errors)) {
+                if (!Constraints::run(
+                    $constraint,
+                    $value,
+                    $parentPath,
+                    $fieldName,
+                    $entry['property'],
+                    $configs,
+                    $errors,
+                )) {
                     $constraintsValid = false;
 
                     if ($configs->stopAtFirstError) {
@@ -160,7 +191,7 @@ final class Hydrator
                 }
             }
 
-            if (! $constraintsValid) {
+            if (!$constraintsValid) {
                 continue;
             }
 
@@ -194,7 +225,11 @@ final class Hydrator
         $entries = [];
         $seenFieldNames = [];
 
-        for ($current = $class; $current !== false && $current !== BaseModel::class; $current = get_parent_class($current)) {
+        for (
+            $current = $class;
+            $current !== false && $current !== BaseModel::class;
+            $current = get_parent_class($current)
+        ) {
             $reflection = new ReflectionClass($current);
 
             foreach ($reflection->getProperties() as $property) {
@@ -226,11 +261,14 @@ final class Hydrator
                         $sibling['name'],
                         $property->getDeclaringClass()->getName(),
                         $property->getName(),
-                        $fieldName
+                        $fieldName,
                     ));
                 }
 
-                $seenFieldNames[$fieldName] = ['class' => $property->getDeclaringClass()->getName(), 'name' => $property->getName()];
+                $seenFieldNames[$fieldName] = [
+                    'class' => $property->getDeclaringClass()->getName(),
+                    'name' => $property->getName(),
+                ];
 
                 $entries[] = [
                     'property' => $property,
@@ -263,7 +301,7 @@ final class Hydrator
             return;
         }
 
-        $cacheKey = $model::class."\0".(string) $configs->aliasGenerator;
+        $cacheKey = $model::class . "\0" . (string) $configs->aliasGenerator;
         $known = [];
 
         foreach (self::entriesFor($cacheKey, $model::class, $configs->aliasGenerator) as $entry) {
@@ -279,7 +317,7 @@ final class Hydrator
                 // Integer keys have no property name, and a key naming a
                 // declared property (reachable when an alias generator
                 // renamed the expected key) is not a dynamic property
-                if (! is_string($key) || property_exists($model, $key)) {
+                if (!is_string($key) || property_exists($model, $key)) {
                     continue;
                 }
 
@@ -343,7 +381,7 @@ final class Hydrator
         foreach (['beforeValidation', 'afterValidation'] as $method) {
             $hook = $reflection->getMethod($method);
 
-            if (! $hook instanceof ReflectionMethod || $hook->getDeclaringClass()->getName() !== BaseModel::class) {
+            if (!$hook instanceof ReflectionMethod || $hook->getDeclaringClass()->getName() !== BaseModel::class) {
                 $overridden = true;
 
                 break;

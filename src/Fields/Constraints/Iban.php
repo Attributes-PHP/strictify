@@ -12,7 +12,7 @@ final readonly class Iban implements Field
 {
     public function validate(mixed $value): bool
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return false;
         }
 
@@ -30,7 +30,7 @@ final readonly class Iban implements Field
 
         // mod-97 checksum over the rearranged string (first 4 chars moved
         // to the end)
-        $rearranged = substr($normalized, 4).substr($normalized, 0, 4);
+        $rearranged = substr($normalized, 4) . substr($normalized, 0, 4);
         $remainder = 0;
         $length = strlen($rearranged);
 
@@ -38,11 +38,11 @@ final readonly class Iban implements Field
             $c = $rearranged[$i];
 
             if ($c >= '0' && $c <= '9') {
-                $remainder = ($remainder * 10 + (int) $c) % 97;
+                $remainder = (($remainder * 10) + (int) $c) % 97;
             } else {
                 $n = ord($c) - ord('A') + 10;
-                $remainder = ($remainder * 10 + intdiv($n, 10)) % 97;
-                $remainder = ($remainder * 10 + $n % 10) % 97;
+                $remainder = (($remainder * 10) + intdiv($n, 10)) % 97;
+                $remainder = (($remainder * 10) + ($n % 10)) % 97;
             }
         }
 

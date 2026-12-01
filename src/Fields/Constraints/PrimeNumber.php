@@ -12,7 +12,7 @@ final readonly class PrimeNumber implements Field
 {
     public function validate(mixed $value): bool
     {
-        if (! is_int($value) && ! is_float($value)) {
+        if (!is_int($value) && !is_float($value)) {
             return false;
         }
 
@@ -40,12 +40,12 @@ final readonly class PrimeNumber implements Field
             return true;
         }
 
-        if ($n % 2 === 0) {
+        if (($n % 2) === 0) {
             return false;
         }
 
-        for ($d = 3; $d * $d <= $n; $d += 2) {
-            if ($n % $d === 0) {
+        for ($d = 3; ($d * $d) <= $n; $d += 2) {
+            if (($n % $d) === 0) {
                 return false;
             }
         }

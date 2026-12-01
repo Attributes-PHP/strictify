@@ -71,7 +71,7 @@ final class CaseConvert
             }
 
             if (ctype_upper($char)) {
-                if ($result !== '' && ! str_ends_with($result, '_')) {
+                if ($result !== '' && !str_ends_with($result, '_')) {
                     $result .= '_';
                 }
 
@@ -98,7 +98,7 @@ final class CaseConvert
             }
 
             if (ctype_upper($char)) {
-                if ($result !== '' && ! str_ends_with($result, '-')) {
+                if ($result !== '' && !str_ends_with($result, '-')) {
                     $result .= '-';
                 }
 

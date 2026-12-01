@@ -17,7 +17,7 @@ final readonly class Ip implements Field
         if ($version !== null && $version !== 'v4' && $version !== 'v6') {
             throw new \ValueError(sprintf(
                 'Attributes\Strictify\Fields\Constraints\Ip::__construct(): Argument #1 ($version) must be "v4", "v6" or null, "%s" given',
-                $version
+                $version,
             ));
         }
 
@@ -26,18 +26,18 @@ final readonly class Ip implements Field
 
     public function validate(mixed $value): bool
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return false;
         }
 
         $wantV4 = $this->version === 'v4';
         $wantV6 = $this->version === 'v6';
 
-        if (! $wantV6 && self::isIpv4($value)) {
+        if (!$wantV6 && self::isIpv4($value)) {
             return true;
         }
 
-        return ! $wantV4 && self::isIpv6($value);
+        return !$wantV4 && self::isIpv6($value);
     }
 
     /**
@@ -76,7 +76,7 @@ final readonly class Ip implements Field
                         return false;
                     }
 
-                    $octet = $octet * 10 + (ord($s[$j]) - ord('0'));
+                    $octet = ($octet * 10) + (ord($s[$j]) - ord('0'));
                 }
 
                 if ($octet > 255) {
@@ -126,13 +126,13 @@ final readonly class Ip implements Field
             $hasDot = str_contains($group, '.');
 
             if ($hasDot) {
-                if (! $hasDigit || ! self::isIpv4($group)) {
+                if (!$hasDigit || !self::isIpv4($group)) {
                     return false;
                 }
 
                 $groups += 2;
             } else {
-                if (! self::isHexGroup($group)) {
+                if (!self::isHexGroup($group)) {
                     return false;
                 }
 
@@ -140,7 +140,7 @@ final readonly class Ip implements Field
             }
 
             if ($i < $len) {
-                if ($i + 1 < $len && $s[$i + 1] === ':') {
+                if (($i + 1) < $len && $s[$i + 1] === ':') {
                     if ($compressed) {
                         return false;
                     }
