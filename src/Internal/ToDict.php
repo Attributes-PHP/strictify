@@ -141,10 +141,10 @@ final class ToDict
      */
     private static function entries(string $class, ?string $generator): array
     {
-        $cacheKey = $class."\0".(string) $generator; // @pest-mutate-ignore: ConcatRemoveRight,ConcatSwitchSides,RemoveStringCast
+        $cacheKey = $class."\0".(string) $generator;
 
         if (isset(self::$entryCache[$cacheKey])) {
-            return self::$entryCache[$cacheKey]; // @pest-mutate-ignore: RemoveEarlyReturn
+            return self::$entryCache[$cacheKey];
         }
 
         $entries = [];

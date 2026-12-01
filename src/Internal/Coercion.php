@@ -26,19 +26,19 @@ final class Coercion
                 return true;
             }
 
-            return null; // @pest-mutate-ignore: RemoveEarlyReturn
+            return null;
         }
 
         if (is_float($value)) {
-            if (abs($value - 1.0) <= PHP_FLOAT_EPSILON) { // @pest-mutate-ignore: SmallerOrEqualToSmaller
+            if (abs($value - 1.0) <= PHP_FLOAT_EPSILON) {
                 return true;
             }
 
-            if (abs($value) <= PHP_FLOAT_EPSILON) { // @pest-mutate-ignore: SmallerOrEqualToSmaller
+            if (abs($value) <= PHP_FLOAT_EPSILON) {
                 return false;
             }
 
-            return null; // @pest-mutate-ignore: RemoveEarlyReturn
+            return null;
         }
 
         if (is_string($value)) {
@@ -78,7 +78,7 @@ final class Coercion
                     return (float) $value;
                 }
 
-                return null; // @pest-mutate-ignore: RemoveEarlyReturn
+                return null;
             }
 
             return (Masks::of($value) & $mask) !== 0 ? $value : null;
@@ -97,7 +97,7 @@ final class Coercion
                 return (string) $value;
             }
 
-            return null; // @pest-mutate-ignore: RemoveEarlyReturn
+            return null;
         }
 
         if (is_float($value)) {
@@ -113,7 +113,7 @@ final class Coercion
                 return Weak::string($value);
             }
 
-            return null; // @pest-mutate-ignore: RemoveEarlyReturn
+            return null;
         }
 
         if (is_bool($value)) {
@@ -129,15 +129,15 @@ final class Coercion
                 return $value ? '1' : '';
             }
 
-            return null; // @pest-mutate-ignore: RemoveEarlyReturn
+            return null;
         }
 
         if (is_string($value)) {
             // Integer round-trip fast path when int is the only scalar
             // target: a matching string parses to the same integer the
             // slow path would produce
-            if ($mask === Masks::INT && $value === (string) (int) $value) { // @pest-mutate-ignore: RemoveStringCast
-                return (int) $value; // @pest-mutate-ignore: RemoveEarlyReturn
+            if ($mask === Masks::INT && $value === (string) (int) $value) {
+                return (int) $value;
             }
 
             if (! is_numeric($value)) {
@@ -171,7 +171,7 @@ final class Coercion
      */
     private static function isIntegralFloat(float $value): bool
     {
-        return ! is_infinite($value) && ! is_nan($value) && (float) (int) $value === $value; // @pest-mutate-ignore: BooleanAndToBooleanOr
+        return ! is_infinite($value) && ! is_nan($value) && (float) (int) $value === $value;
     }
 
     /**

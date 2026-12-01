@@ -138,7 +138,7 @@ final readonly class Regex implements Field
         });
 
         try {
-            $compiles = @preg_match($pattern, '') !== false; // @pest-mutate-ignore: EmptyStringToNotEmpty
+            $compiles = @preg_match($pattern, '') !== false;
         } finally {
             restore_error_handler();
         }

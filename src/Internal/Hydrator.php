@@ -188,7 +188,7 @@ final class Hydrator
     public static function entriesFor(string $cacheKey, string $class, ?string $generator): array
     {
         if (isset(self::$entriesCache[$cacheKey])) {
-            return self::$entriesCache[$cacheKey]; // @pest-mutate-ignore: RemoveEarlyReturn
+            return self::$entriesCache[$cacheKey];
         }
 
         $entries = [];
@@ -263,7 +263,7 @@ final class Hydrator
             return;
         }
 
-        $cacheKey = $model::class."\0".(string) $configs->aliasGenerator; // @pest-mutate-ignore: ConcatRemoveRight,ConcatSwitchSides,RemoveStringCast
+        $cacheKey = $model::class."\0".(string) $configs->aliasGenerator;
         $known = [];
 
         foreach (self::entriesFor($cacheKey, $model::class, $configs->aliasGenerator) as $entry) {
@@ -334,7 +334,7 @@ final class Hydrator
     private static function overridesHooks(string $class): bool
     {
         if (array_key_exists($class, self::$hooksCache)) {
-            return self::$hooksCache[$class]; // @pest-mutate-ignore: RemoveEarlyReturn
+            return self::$hooksCache[$class];
         }
 
         $reflection = new ReflectionClass($class);
@@ -346,7 +346,7 @@ final class Hydrator
             if (! $hook instanceof ReflectionMethod || $hook->getDeclaringClass()->getName() !== BaseModel::class) {
                 $overridden = true;
 
-                break; // @pest-mutate-ignore: BreakToContinue
+                break;
             }
         }
 
