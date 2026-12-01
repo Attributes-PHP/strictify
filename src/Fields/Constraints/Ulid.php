@@ -14,14 +14,14 @@ final readonly class Ulid implements Field
 
     public function validate(mixed $value): bool
     {
-        if (! is_string($value) || strlen($value) !== 26) {
+        if (!is_string($value) || strlen($value) !== 26) {
             return false;
         }
 
         for ($i = 0; $i < 26; $i++) {
             $c = $value[$i];
 
-            if (in_array($c, self::EXCLUDED, true) || ! ctype_alnum($c)) {
+            if (in_array($c, self::EXCLUDED, true) || !ctype_alnum($c)) {
                 return false;
             }
 

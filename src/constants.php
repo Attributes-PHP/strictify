@@ -12,62 +12,62 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify;
 
-if (! defined('Attributes\\Strictify\\T_BOOL')) {
+if (!defined('Attributes\\Strictify\\T_BOOL')) {
     define('Attributes\\Strictify\\T_BOOL', Type::bool->value);
 }
 
-if (! defined('Attributes\\Strictify\\T_INT')) {
+if (!defined('Attributes\\Strictify\\T_INT')) {
     define('Attributes\\Strictify\\T_INT', Type::int->value);
 }
 
-if (! defined('Attributes\\Strictify\\T_FLOAT')) {
+if (!defined('Attributes\\Strictify\\T_FLOAT')) {
     define('Attributes\\Strictify\\T_FLOAT', Type::float->value);
 }
 
-if (! defined('Attributes\\Strictify\\T_STRING')) {
+if (!defined('Attributes\\Strictify\\T_STRING')) {
     define('Attributes\\Strictify\\T_STRING', Type::string->value);
 }
 
-if (! defined('Attributes\\Strictify\\T_NULL')) {
+if (!defined('Attributes\\Strictify\\T_NULL')) {
     define('Attributes\\Strictify\\T_NULL', Type::null->value);
 }
 
-if (! defined('Attributes\\Strictify\\T_SEQUENCE')) {
+if (!defined('Attributes\\Strictify\\T_SEQUENCE')) {
     define('Attributes\\Strictify\\T_SEQUENCE', Type::sequence->value);
 }
 
-if (! defined('Attributes\\Strictify\\T_DICT')) {
+if (!defined('Attributes\\Strictify\\T_DICT')) {
     define('Attributes\\Strictify\\T_DICT', Type::dict->value);
 }
 
-if (! defined('Attributes\\Strictify\\T_OBJECT')) {
+if (!defined('Attributes\\Strictify\\T_OBJECT')) {
     define('Attributes\\Strictify\\T_OBJECT', Type::object->value);
 }
 
-if (! defined('Attributes\\Strictify\\bool')) {
+if (!defined('Attributes\\Strictify\\bool')) {
     define('Attributes\\Strictify\\bool', Type::bool->value);
 }
 
-if (! defined('Attributes\\Strictify\\int')) {
+if (!defined('Attributes\\Strictify\\int')) {
     define('Attributes\\Strictify\\int', Type::int->value);
 }
 
-if (! defined('Attributes\\Strictify\\float')) {
+if (!defined('Attributes\\Strictify\\float')) {
     define('Attributes\\Strictify\\float', Type::float->value);
 }
 
-if (! defined('Attributes\\Strictify\\string')) {
+if (!defined('Attributes\\Strictify\\string')) {
     define('Attributes\\Strictify\\string', Type::string->value);
 }
 
-if (! defined('Attributes\\Strictify\\sequence')) {
+if (!defined('Attributes\\Strictify\\sequence')) {
     define('Attributes\\Strictify\\sequence', Type::sequence->value);
 }
 
-if (! defined('Attributes\\Strictify\\dict')) {
+if (!defined('Attributes\\Strictify\\dict')) {
     define('Attributes\\Strictify\\dict', Type::dict->value);
 }
 
-if (! defined('Attributes\\Strictify\\object')) {
+if (!defined('Attributes\\Strictify\\object')) {
     define('Attributes\\Strictify\\object', Type::object->value);
 }

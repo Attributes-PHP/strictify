@@ -5,3 +5,13 @@ php-version = "8.3"
 [source]
 paths = ["src"]
 excludes = ["vendor/**"]
+
+# Maintainability metrics and opinionated style rules are disabled: this is a
+# validation engine whose branchy code intentionally trips them.
+[linter.rules]
+cyclomatic-complexity = { enabled = false }
+kan-defect = { enabled = false }
+excessive-parameter-list = { enabled = false }
+too-many-methods = { enabled = false }
+too-many-properties = { enabled = false }
+no-error-control-operator = { enabled = false }

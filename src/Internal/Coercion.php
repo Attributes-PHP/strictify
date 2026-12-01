@@ -101,7 +101,7 @@ final class Coercion
         }
 
         if (is_float($value)) {
-            if (($mask & Masks::INT) && self::inIntRange($value)) {
+            if ($mask & Masks::INT && self::inIntRange($value)) {
                 return Weak::int($value);
             }
 
@@ -140,13 +140,13 @@ final class Coercion
                 return (int) $value;
             }
 
-            if (! is_numeric($value)) {
+            if (!is_numeric($value)) {
                 return ($mask & Masks::STRING) !== 0 ? $value : null;
             }
 
             $float = (float) $value;
 
-            if (($mask & Masks::INT) && self::isIntegralFloat($float) && self::inIntRange($float)) {
+            if ($mask & Masks::INT && self::isIntegralFloat($float) && self::inIntRange($float)) {
                 return (int) $float;
             }
 
@@ -156,7 +156,7 @@ final class Coercion
 
             // A float-string still converts to int, with the engine's
             // precision-loss deprecation
-            if (($mask & Masks::INT) && self::inIntRange($float)) {
+            if ($mask & Masks::INT && self::inIntRange($float)) {
                 return Weak::int($value);
             }
 
@@ -171,7 +171,7 @@ final class Coercion
      */
     private static function isIntegralFloat(float $value): bool
     {
-        return ! is_infinite($value) && ! is_nan($value) && (float) (int) $value === $value;
+        return !is_infinite($value) && !is_nan($value) && (float) (int) $value === $value;
     }
 
     /**

@@ -12,8 +12,7 @@ final readonly class HexRgbColor implements Field
 {
     public function validate(mixed $value): bool
     {
-        return is_string($value)
-            && preg_match('~^#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$~', $value) === 1;
+        return is_string($value) && preg_match('~^#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$~', $value) === 1;
     }
 
     /**

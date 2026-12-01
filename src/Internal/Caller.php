@@ -66,14 +66,14 @@ final class Caller
                 throw new CallException(sprintf(
                     'No value provided for parameter %d of %s().',
                     $parameter->getPosition() + 1,
-                    $reflection->getName()
+                    $reflection->getName(),
                 ));
             }
 
             throw new CallException(sprintf(
                 'No value provided for parameter $%s of %s().',
                 $parameter->getName(),
-                $reflection->getName()
+                $reflection->getName(),
             ));
         }
 
@@ -115,7 +115,7 @@ final class Caller
 
         throw new \TypeError(sprintf(
             'call(): Argument #1 ($function) must be of type string|callable, %s given',
-            Value::typeName($function)
+            Value::typeName($function),
         ));
     }
 
@@ -155,7 +155,7 @@ final class Caller
     {
         $type = $parameter->getType();
 
-        if (! $type instanceof ReflectionNamedType || $type->isBuiltin()) {
+        if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
             return null;
         }
 
@@ -165,7 +165,7 @@ final class Caller
             return null;
         }
 
-        if (! class_exists($class) || ! is_subclass_of($class, BaseModel::class)) {
+        if (!class_exists($class) || !is_subclass_of($class, BaseModel::class)) {
             return null;
         }
 
@@ -219,7 +219,7 @@ final class Caller
         $current = $cursor;
         $cursor++;
 
-        if (! $dependencies->offsetExists($current)) {
+        if (!$dependencies->offsetExists($current)) {
             return null;
         }
 
@@ -231,8 +231,11 @@ final class Caller
      *
      * @param  array<int, mixed>  $arguments
      */
-    private static function invoke(string|callable $function, ReflectionFunctionAbstract $reflection, array $arguments): mixed
-    {
+    private static function invoke(
+        string|callable $function,
+        ReflectionFunctionAbstract $reflection,
+        array $arguments,
+    ): mixed {
         if ($reflection instanceof ReflectionMethod) {
             if (is_array($function)) {
                 return $reflection->invokeArgs($function[0], $arguments);

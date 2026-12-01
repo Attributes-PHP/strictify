@@ -16,7 +16,9 @@ final readonly class Contains implements Field
     public function __construct(string|int|float ...$values)
     {
         if ($values === []) {
-            throw new \ArgumentCountError('Attributes\Strictify\Fields\Constraints\Contains::__construct() expects at least 1 argument, 0 given');
+            throw new \ArgumentCountError(
+                'Attributes\Strictify\Fields\Constraints\Contains::__construct() expects at least 1 argument, 0 given',
+            );
         }
 
         $this->values = $values;
@@ -26,7 +28,7 @@ final readonly class Contains implements Field
     {
         if (is_string($value)) {
             foreach ($this->values as $needle) {
-                if (! str_contains($value, (string) $needle)) {
+                if (!str_contains($value, (string) $needle)) {
                     return false;
                 }
             }
@@ -46,7 +48,7 @@ final readonly class Contains implements Field
                     }
                 }
 
-                if (! $found) {
+                if (!$found) {
                     return false;
                 }
             }

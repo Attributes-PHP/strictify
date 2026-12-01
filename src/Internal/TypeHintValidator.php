@@ -64,7 +64,15 @@ final class TypeHintValidator
             if (self::hasArrayAttribute($property)) {
                 // Sequence/Dict on an untyped property: a non-array value
                 // cannot satisfy them
-                ErrorMessages::addFieldError(ErrorMessages::TYPE, $parentPath, $fieldName, $property, $value, $errors, 'array');
+                ErrorMessages::addFieldError(
+                    ErrorMessages::TYPE,
+                    $parentPath,
+                    $fieldName,
+                    $property,
+                    $value,
+                    $errors,
+                    'array',
+                );
 
                 return ['ok' => false, 'value' => $value];
             }
@@ -73,10 +81,11 @@ final class TypeHintValidator
         }
 
         $typeMask = Masks::of($value);
-        $exact = $plan->mixed
+        $exact =
+            $plan->mixed
             || ($typeMask & $plan->basicMask) !== 0
-            || ($plan->iterable && (is_array($value) || $value instanceof \Traversable))
-            || ($plan->classes !== [] && is_object($value) && self::instanceofAny($value, $plan->classes));
+            || $plan->iterable && (is_array($value) || $value instanceof \Traversable)
+            || $plan->classes !== [] && is_object($value) && self::instanceofAny($value, $plan->classes);
 
         if ($exact) {
             if (is_array($value)) {
@@ -89,7 +98,15 @@ final class TypeHintValidator
                 // mixed with #[Sequence(...)] and a non-array value: the
                 // hint accepts anything, so the attribute would silently
                 // never apply — report it instead
-                ErrorMessages::addFieldError(ErrorMessages::TYPE, $parentPath, $fieldName, $property, $value, $errors, 'array');
+                ErrorMessages::addFieldError(
+                    ErrorMessages::TYPE,
+                    $parentPath,
+                    $fieldName,
+                    $property,
+                    $value,
+                    $errors,
+                    'array',
+                );
 
                 return ['ok' => false, 'value' => $value];
             }
@@ -98,7 +115,7 @@ final class TypeHintValidator
         }
 
         if ($plan->basicMask !== 0) {
-            if (! $configs->strict && ($plan->basicMask & Masks::BOOL) !== 0) {
+            if (!$configs->strict && ($plan->basicMask & Masks::BOOL) !== 0) {
                 $bool = Coercion::coerceBool($value);
 
                 if ($bool !== null) {
@@ -118,7 +135,7 @@ final class TypeHintValidator
                 $matches = true;
 
                 foreach ($members as $member) {
-                    if (! $value instanceof $member) {
+                    if (!$value instanceof $member) {
                         $matches = false;
 
                         break;
@@ -139,7 +156,7 @@ final class TypeHintValidator
             }
         }
 
-        if (! $plan->singleBaseModel) {
+        if (!$plan->singleBaseModel) {
             ErrorMessages::addFieldError(ErrorMessages::TYPE, $parentPath, $fieldName, $property, $value, $errors);
         }
 
@@ -152,8 +169,7 @@ final class TypeHintValidator
      */
     public static function hasArrayAttribute(ReflectionProperty $property): bool
     {
-        return $property->getAttributes(Sequence::class) !== []
-            || $property->getAttributes(Dict::class) !== [];
+        return $property->getAttributes(Sequence::class) !== [] || $property->getAttributes(Dict::class) !== [];
     }
 
     /**
@@ -215,7 +231,7 @@ final class TypeHintValidator
 
         if ($arm['baseModel'] && is_array($value)) {
             $model = (new ReflectionClass($class))->newInstanceWithoutConstructor();
-            $nestedPath = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
+            $nestedPath = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath . '.' . $fieldName;
 
             if (Hydrator::validateModel($value, $model, ResolvedConfigs::resolve($class), $errors, $nestedPath)) {
                 return $model;
@@ -235,8 +251,7 @@ final class TypeHintValidator
         if (is_subclass_of($class, \BackedEnum::class)) {
             $backingType = (string) (new \ReflectionEnum($class))->getBackingType();
 
-            if (($backingType === 'string' && ! is_string($value))
-                || ($backingType === 'int' && ! is_int($value))) {
+            if ($backingType === 'string' && !is_string($value) || $backingType === 'int' && !is_int($value)) {
                 return null;
             }
 
@@ -260,13 +275,13 @@ final class TypeHintValidator
      */
     public static function plan(ReflectionProperty $property): TypePlan
     {
-        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
 
         if (isset(self::$planCache[$cacheKey])) {
             return self::$planCache[$cacheKey];
         }
 
-        $plan = new TypePlan;
+        $plan = new TypePlan();
         $type = $property->getType();
 
         if ($type === null) {
@@ -293,7 +308,7 @@ final class TypeHintValidator
 
                 // An unresolvable member can never match, so the whole
                 // intersection arm contributes no match
-                if (! in_array(null, $members, true)) {
+                if (!in_array(null, $members, true)) {
                     $plan->intersections[] = $members;
                 }
 
@@ -324,7 +339,11 @@ final class TypeHintValidator
 
             if ($class !== null) {
                 $flags = self::classFlags($class);
-                $plan->classes[] = ['class' => $class, 'dateTime' => $flags['dateTime'], 'baseModel' => $flags['baseModel']];
+                $plan->classes[] = [
+                    'class' => $class,
+                    'dateTime' => $flags['dateTime'],
+                    'baseModel' => $flags['baseModel'],
+                ];
             }
         }
 
@@ -364,9 +383,10 @@ final class TypeHintValidator
 
         return self::$classFlags[$class] = [
             'class' => $class,
-            'dateTime' => $class === \DateTime::class
-                || $class === \DateTimeInterface::class
-                || is_subclass_of($class, \DateTimeInterface::class),
+            'dateTime' =>
+                $class === \DateTime::class
+                    || $class === \DateTimeInterface::class
+                    || is_subclass_of($class, \DateTimeInterface::class),
             'baseModel' => $class !== BaseModel::class && is_subclass_of($class, BaseModel::class),
         ];
     }

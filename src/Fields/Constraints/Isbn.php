@@ -12,7 +12,7 @@ final readonly class Isbn implements Field
 {
     public function validate(mixed $value): bool
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return false;
         }
 
@@ -37,7 +37,7 @@ final readonly class Isbn implements Field
                 $sum += ($i + 1) * $d;
             }
 
-            return $sum % 11 === 0;
+            return ($sum % 11) === 0;
         }
 
         if ($n === 13) {
@@ -50,10 +50,10 @@ final readonly class Isbn implements Field
                     return false;
                 }
 
-                $sum += (int) $c * ($i % 2 === 0 ? 1 : 3);
+                $sum += (int) $c * (($i % 2) === 0 ? 1 : 3);
             }
 
-            return $sum % 10 === 0;
+            return ($sum % 10) === 0;
         }
 
         return false;

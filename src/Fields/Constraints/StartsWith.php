@@ -20,14 +20,17 @@ final readonly class StartsWith implements Field
 
     public function validate(mixed $value): bool
     {
-        if (! is_string($value)) {
+        if (!is_string($value)) {
             return false;
         }
 
         foreach ($this->values as $prefix) {
             $prefixString = (string) $prefix;
 
-            if (strlen($prefixString) <= strlen($value) && substr_compare($value, $prefixString, 0, strlen($prefixString)) === 0) {
+            if (
+                strlen($prefixString) <= strlen($value)
+                && substr_compare($value, $prefixString, 0, strlen($prefixString)) === 0
+            ) {
                 return true;
             }
         }

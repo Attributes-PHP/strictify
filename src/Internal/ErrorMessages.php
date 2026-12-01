@@ -275,7 +275,7 @@ final class ErrorMessages
     ): void {
         $template = self::template($type, $property);
         $message = self::replacePlaceholders($template, $fieldName, $value, $property, $expectedOverride);
-        $path = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
+        $path = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath . '.' . $fieldName;
 
         $errors[$path][] = $message;
     }
@@ -287,7 +287,7 @@ final class ErrorMessages
     {
         $template = self::translate(self::EXTRA, self::DEFAULTS[self::EXTRA]);
         $message = self::replacePlaceholders($template, $key, $value, null, '');
-        $path = ($parentPath === null || $parentPath === '') ? $key : $parentPath.'.'.$key;
+        $path = $parentPath === null || $parentPath === '' ? $key : $parentPath . '.' . $key;
 
         $errors[$path][] = $message;
     }
@@ -305,7 +305,7 @@ final class ErrorMessages
         array &$errors,
     ): void {
         $message = self::replacePlaceholders($template, $fieldName, $value, $property, null);
-        $path = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
+        $path = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath . '.' . $fieldName;
 
         $errors[$path][] = $message;
     }
@@ -335,7 +335,7 @@ final class ErrorMessages
         $named = [];
 
         foreach ($arms as $arm) {
-            if (! $arm instanceof ReflectionNamedType) {
+            if (!$arm instanceof ReflectionNamedType) {
                 continue;
             }
 
@@ -382,7 +382,7 @@ final class ErrorMessages
         }
 
         // Class types only: class names or-joined
-        if ($basicTotal === 0 && ! $hasEnum) {
+        if ($basicTotal === 0 && !$hasEnum) {
             return implode(' or ', $named);
         }
 
@@ -394,7 +394,9 @@ final class ErrorMessages
             if (enum_exists($name)) {
                 foreach ((new \ReflectionEnum($name))->getCases() as $case) {
                     $enumValue = $case->getValue();
-                    $parts[] = Value::toString($enumValue instanceof \BackedEnum ? $enumValue->value : $enumValue->name);
+                    $parts[] = Value::toString(
+                        $enumValue instanceof \BackedEnum ? $enumValue->value : $enumValue->name,
+                    );
                 }
 
                 continue;
@@ -440,7 +442,7 @@ final class ErrorMessages
 
         foreach ($parts as $index => $part) {
             if ($index > 0) {
-                $result .= $index + 1 === $total ? ' or ' : ', ';
+                $result .= ($index + 1) === $total ? ' or ' : ', ';
             }
 
             $result .= $part;
@@ -461,7 +463,7 @@ final class ErrorMessages
             return self::translate($type, self::DEFAULTS[$type]);
         }
 
-        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName()."\0".$type;
+        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName() . "\0" . $type;
 
         if (isset(self::$templateCache[$cacheKey])) {
             return self::$templateCache[$cacheKey];
@@ -508,7 +510,7 @@ final class ErrorMessages
                     'Attributes\\Strictify\\Fields\\ErrorMessage::__construct(): Argument #%d ($%s) must be of type string, %s given',
                     $argumentPosition + 1,
                     $argumentName,
-                    Value::typeName($value)
+                    Value::typeName($value),
                 ));
             }
 
@@ -533,7 +535,7 @@ final class ErrorMessages
 
         $result = $translator($key, $message);
 
-        if ($result !== null && ! is_string($result)) {
+        if ($result !== null && !is_string($result)) {
             throw new \TypeError('The default error messages translator must return ?string');
         }
 
@@ -555,7 +557,7 @@ final class ErrorMessages
         $expected = $expectedOverride;
 
         if ($expected === null && str_contains($template, '{expected}')) {
-            $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+            $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
             $type = $property->getType();
 
             $expected = self::$expectedCache[$cacheKey] ??= $type === null ? 'mixed' : self::expectedForHint($type);
@@ -588,7 +590,7 @@ final class ErrorMessages
                 }
             }
 
-            if (! $matched) {
+            if (!$matched) {
                 $result .= $template[$offset];
                 $offset++;
             }

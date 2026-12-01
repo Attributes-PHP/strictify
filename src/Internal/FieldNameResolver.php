@@ -26,12 +26,12 @@ final class FieldNameResolver
 
             // The alias belongs to the model declaration: a non-string or
             // empty name is a malformed model, not a bad call
-            if (! is_string($name)) {
+            if (!is_string($name)) {
                 throw new InvalidBaseModelException(sprintf(
                     'The #[Alias] name of %s::$%s must be a string, %s given.',
                     $property->getDeclaringClass()->getName(),
                     $property->getName(),
-                    Value::typeName($name)
+                    Value::typeName($name),
                 ));
             }
 
@@ -39,7 +39,7 @@ final class FieldNameResolver
                 throw new InvalidBaseModelException(sprintf(
                     'The #[Alias] name of %s::$%s must not be empty.',
                     $property->getDeclaringClass()->getName(),
-                    $property->getName()
+                    $property->getName(),
                 ));
             }
 

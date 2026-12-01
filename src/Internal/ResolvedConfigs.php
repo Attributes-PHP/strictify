@@ -83,17 +83,19 @@ final class ResolvedConfigs
                             break;
                         }
 
-                        if (! is_string($value)) {
+                        if (!is_string($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #%d ($%s) must be of type ?string, %s given',
                                 $argumentNumber,
                                 $argumentName,
-                                Value::typeName($value)
+                                Value::typeName($value),
                             ));
                         }
 
-                        if (! in_array(strtolower($value), ['pascal', 'camel', 'snake', 'kebab'], true)) {
-                            throw new InvalidBaseModelException('Attributes\\Strictify\\ModelConfigs::__construct(): Argument #1 must be of one of the following options: pascal, camel, snake, kebab');
+                        if (!in_array(strtolower($value), ['pascal', 'camel', 'snake', 'kebab'], true)) {
+                            throw new InvalidBaseModelException(
+                                'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #1 must be of one of the following options: pascal, camel, snake, kebab',
+                            );
                         }
 
                         $generator = strtolower($value);
@@ -104,29 +106,31 @@ final class ResolvedConfigs
                             break;
                         }
 
-                        if (! is_string($value)) {
+                        if (!is_string($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #%d ($%s) must be of type ?string, %s given',
                                 $argumentNumber,
                                 $argumentName,
-                                Value::typeName($value)
+                                Value::typeName($value),
                             ));
                         }
 
-                        if (! in_array(strtolower($value), ['ignore', 'forbid', 'allow'], true)) {
-                            throw new InvalidBaseModelException('Attributes\\Strictify\\ModelConfigs::__construct(): Argument #5 must be of one of the following options: ignore, forbid, allow');
+                        if (!in_array(strtolower($value), ['ignore', 'forbid', 'allow'], true)) {
+                            throw new InvalidBaseModelException(
+                                'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #5 must be of one of the following options: ignore, forbid, allow',
+                            );
                         }
 
                         $extra = strtolower($value);
 
                         break;
                     default: // strToLower, strToUpper, stripWhitespace, strict, stopAtFirstError
-                        if (! is_bool($value)) {
+                        if (!is_bool($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #%d ($%s) must be of type bool, %s given',
                                 $argumentNumber,
                                 $argumentName,
-                                Value::typeName($value)
+                                Value::typeName($value),
                             ));
                         }
 

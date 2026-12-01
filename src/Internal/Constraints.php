@@ -130,7 +130,7 @@ final class Constraints
      */
     public static function of(ReflectionProperty $property): array
     {
-        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
 
         if (array_key_exists($cacheKey, self::$constraintCache)) {
             return self::$constraintCache[$cacheKey];
@@ -183,7 +183,7 @@ final class Constraints
                     $attribute->getName(),
                     $property->getDeclaringClass()->getName(),
                     $property->getName(),
-                    $reason
+                    $reason,
                 ));
             }
         }
@@ -214,7 +214,7 @@ final class Constraints
      */
     public static function dateTimeOf(ReflectionProperty $property): ?DateTime
     {
-        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
 
         if (array_key_exists($cacheKey, self::$dateTimeCache)) {
             return self::$dateTimeCache[$cacheKey];
@@ -233,18 +233,21 @@ final class Constraints
     public static function checkPlacement(ReflectionProperty $property, TypePlan $plan): void
     {
         $arrayLike = $plan->untyped || $plan->mixed || ($plan->basicMask & Masks::ARRAY) !== 0;
-        $arrayOnly = ! $plan->untyped && ! $plan->mixed
+        $arrayOnly =
+            !$plan->untyped
+            && !$plan->mixed
             && ($plan->basicMask & ~Masks::NULL) === Masks::ARRAY
-            && $plan->classes === [] && $plan->intersections === [];
+            && $plan->classes === []
+            && $plan->intersections === [];
 
         foreach ($property->getAttributes() as $attribute) {
             $name = $attribute->getName();
 
-            if (($name === Sequence::class || $name === Dict::class || $name === Intersection::class) && ! $arrayLike) {
+            if (($name === Sequence::class || $name === Dict::class || $name === Intersection::class) && !$arrayLike) {
                 throw new InvalidBaseModelException(sprintf(
                     'Sequence/Dict/Intersection can only be declared on array-like properties (array, a union containing array, mixed or untyped); property %s::$%s is not array-like.',
                     $property->getDeclaringClass()->getName(),
-                    $property->getName()
+                    $property->getName(),
                 ));
             }
 
@@ -252,7 +255,7 @@ final class Constraints
                 throw new InvalidBaseModelException(sprintf(
                     'Union cannot be declared directly on an array property %s::$%s; use Sequence(of: new Union(...)) or Dict(of: ...) instead.',
                     $property->getDeclaringClass()->getName(),
-                    $property->getName()
+                    $property->getName(),
                 ));
             }
         }
@@ -263,7 +266,7 @@ final class Constraints
 
         $requiresMatch = $plan->nullable || $plan->isUnion;
 
-        if (! $requiresMatch) {
+        if (!$requiresMatch) {
             return;
         }
 
@@ -298,7 +301,15 @@ final class Constraints
                 return true;
             }
 
-            ErrorMessages::addFieldError(ErrorMessages::UNION, $parentPath, $fieldName, $property, $value, $errors, $constraint->armsExpected());
+            ErrorMessages::addFieldError(
+                ErrorMessages::UNION,
+                $parentPath,
+                $fieldName,
+                $property,
+                $value,
+                $errors,
+                $constraint->armsExpected(),
+            );
 
             return false;
         }
@@ -312,7 +323,14 @@ final class Constraints
                 return true;
             }
 
-            ErrorMessages::addCustomMessage($constraint->message(), $parentPath, $fieldName, $property, $value, $errors);
+            ErrorMessages::addCustomMessage(
+                $constraint->message(),
+                $parentPath,
+                $fieldName,
+                $property,
+                $value,
+                $errors,
+            );
 
             return false;
         }
@@ -361,9 +379,9 @@ final class Constraints
             $hasShapeArm = true;
         }
 
-        $matches = ! $hasShapeArm && $unionMask === $hintMask;
+        $matches = !$hasShapeArm && $unionMask === $hintMask;
 
-        if ($matches && $plan->isUnion && ! $plan->hasDnfArm) {
+        if ($matches && $plan->isUnion && !$plan->hasDnfArm) {
             $matches = self::unionClassArmsMatchHint($union->of, $plan);
         }
 
@@ -378,7 +396,7 @@ final class Constraints
             $property->getDeclaringClass()->getName(),
             $property->getName(),
             $type === null ? 'mixed' : ErrorMessages::expectedForHint($type),
-            $union->armsExpected()
+            $union->armsExpected(),
         ));
     }
 
@@ -409,7 +427,7 @@ final class Constraints
         }
 
         foreach ($unionNames as $name) {
-            if (! in_array($name, $hintNames, true)) {
+            if (!in_array($name, $hintNames, true)) {
                 return false;
             }
         }

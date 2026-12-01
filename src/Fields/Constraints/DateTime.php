@@ -23,7 +23,11 @@ final class DateTime implements Field
     public function __construct(string $format = 'X-m-d\\TH:i:sP', \DateTimeZone|string|null $timezone = null)
     {
         if (func_num_args() > 2) {
-            throw new \ArgumentCountError(sprintf('%s::__construct() expects at most 2 arguments, %d given', self::class, func_num_args()));
+            throw new \ArgumentCountError(sprintf(
+                '%s::__construct() expects at most 2 arguments, %d given',
+                self::class,
+                func_num_args(),
+            ));
         }
 
         if ($timezone instanceof \DateTimeZone) {
@@ -38,7 +42,10 @@ final class DateTime implements Field
             try {
                 $this->timezoneObj = new \DateTimeZone($timezone);
             } catch (\Exception) {
-                throw new \ValueError(sprintf('Argument #2 ($timezone) must be a valid timezone identifier, \'%s\' given', $timezone));
+                throw new \ValueError(sprintf(
+                    'Argument #2 ($timezone) must be a valid timezone identifier, \'%s\' given',
+                    $timezone,
+                ));
             }
         }
 
@@ -69,7 +76,7 @@ final class DateTime implements Field
             // passing.
             $lastErrors = \DateTime::getLastErrors();
 
-            return ! is_array($lastErrors) || ($lastErrors['warning_count'] ?? 0) === 0;
+            return !is_array($lastErrors) || ($lastErrors['warning_count'] ?? 0) === 0;
         }
 
         return false;

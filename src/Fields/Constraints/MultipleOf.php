@@ -22,14 +22,14 @@ final readonly class MultipleOf implements Field
 
     public function validate(mixed $value): bool
     {
-        if (! is_int($value) && ! is_float($value)) {
+        if (!is_int($value) && !is_float($value)) {
             return false;
         }
 
         $bound = $this->value;
 
         if (is_int($value) && is_int($bound)) {
-            return $bound === 0 ? $value === 0 : $value % $bound === 0;
+            return $bound === 0 ? $value === 0 : ($value % $bound) === 0;
         }
 
         $number = (float) $value;

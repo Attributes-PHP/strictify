@@ -19,7 +19,7 @@ abstract class BaseModel
         $vars = get_object_vars($this);
 
         foreach ((new \ReflectionClass($this))->getProperties() as $property) {
-            if ($property->isStatic() || ! array_key_exists($property->getName(), $vars)) {
+            if ($property->isStatic() || !array_key_exists($property->getName(), $vars)) {
                 continue;
             }
 
@@ -54,7 +54,7 @@ abstract class BaseModel
         if ($mode !== 'json' && $mode !== 'php') {
             throw new \ValueError(sprintf(
                 'BaseModel::toDict(): Argument #3 ($mode) must be "json" or "php", "%s" given',
-                $mode
+                $mode,
             ));
         }
 
