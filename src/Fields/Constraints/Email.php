@@ -54,7 +54,7 @@ final readonly class Email implements Field
 
         // The format above allows exactly one '@', so the first one ends
         // the local part
-        $valueDomain = substr($value, (int) strpos($value, '@') + 1); // @pest-mutate-ignore: RemoveIntegerCast
+        $valueDomain = substr($value, (int) strpos($value, '@') + 1);
 
         $allowed = is_array($this->domain) ? $this->domain : [$this->domain];
 
@@ -98,7 +98,7 @@ final readonly class Email implements Field
     private static function allowedListError(string|array|null $allowed, string $argument): ?string
     {
         if ($allowed === null) {
-            return null; // @pest-mutate-ignore: RemoveEarlyReturn
+            return null;
         }
 
         if (is_string($allowed)) {

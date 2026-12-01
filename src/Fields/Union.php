@@ -16,7 +16,7 @@ final class Union implements Field
 
     public function __construct(mixed ...$of)
     {
-        $arms = array_values($of); // @pest-mutate-ignore: UnwrapArrayValues
+        $arms = array_values($of);
 
         foreach ($arms as $index => $arm) {
             if (! (is_int($arm) || is_string($arm) || $arm instanceof Type

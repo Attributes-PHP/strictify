@@ -48,7 +48,7 @@ final class ResolvedConfigs
     public static function resolve(string $class): self
     {
         if (isset(self::$cache[$class])) {
-            return self::$cache[$class]; // @pest-mutate-ignore: RemoveEarlyReturn
+            return self::$cache[$class];
         }
 
         $generator = null;
@@ -98,7 +98,7 @@ final class ResolvedConfigs
 
                         $generator = strtolower($value);
 
-                        break; // @pest-mutate-ignore: BreakToContinue
+                        break;
                     case 4: // extra
                         if ($value === null) {
                             break;
@@ -119,7 +119,7 @@ final class ResolvedConfigs
 
                         $extra = strtolower($value);
 
-                        break; // @pest-mutate-ignore: BreakToContinue
+                        break;
                     default: // strToLower, strToUpper, stripWhitespace, strict, stopAtFirstError
                         if (! is_bool($value)) {
                             throw new InvalidBaseModelException(sprintf(
@@ -134,23 +134,23 @@ final class ResolvedConfigs
                             case 1:
                                 $strToLower = $value;
 
-                                break; // @pest-mutate-ignore: BreakToContinue
+                                break;
                             case 2:
                                 $strToUpper = $value;
 
-                                break; // @pest-mutate-ignore: BreakToContinue
+                                break;
                             case 3:
                                 $stripWhitespace = $value;
 
-                                break; // @pest-mutate-ignore: BreakToContinue
+                                break;
                             case 5:
                                 $strict = $value;
 
-                                break; // @pest-mutate-ignore: BreakToContinue
+                                break;
                             case 6:
                                 $stopAtFirstError = $value;
 
-                                break; // @pest-mutate-ignore: BreakToContinue
+                                break;
                         }
                 }
             }

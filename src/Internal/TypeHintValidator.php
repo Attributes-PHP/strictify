@@ -97,7 +97,7 @@ final class TypeHintValidator
             return ['ok' => true, 'value' => $value];
         }
 
-        if ($plan->basicMask !== 0) { // @pest-mutate-ignore: DecrementInteger,IncrementInteger
+        if ($plan->basicMask !== 0) {
             if (! $configs->strict && ($plan->basicMask & Masks::BOOL) !== 0) {
                 $bool = Coercion::coerceBool($value);
 
@@ -143,7 +143,7 @@ final class TypeHintValidator
             ErrorMessages::addFieldError(ErrorMessages::TYPE, $parentPath, $fieldName, $property, $value, $errors);
         }
 
-        return ['ok' => false, 'value' => $value]; // @pest-mutate-ignore: AlwaysReturnEmptyArray,RemoveArrayItem
+        return ['ok' => false, 'value' => $value];
     }
 
     /**
@@ -215,7 +215,7 @@ final class TypeHintValidator
 
         if ($arm['baseModel'] && is_array($value)) {
             $model = (new ReflectionClass($class))->newInstanceWithoutConstructor();
-            $nestedPath = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName; // @pest-mutate-ignore: EmptyStringToNotEmpty
+            $nestedPath = ($parentPath === null || $parentPath === '') ? $fieldName : $parentPath.'.'.$fieldName;
 
             if (Hydrator::validateModel($value, $model, ResolvedConfigs::resolve($class), $errors, $nestedPath)) {
                 return $model;
@@ -263,7 +263,7 @@ final class TypeHintValidator
         $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
 
         if (isset(self::$planCache[$cacheKey])) {
-            return self::$planCache[$cacheKey]; // @pest-mutate-ignore: RemoveEarlyReturn
+            return self::$planCache[$cacheKey];
         }
 
         $plan = new TypePlan;
@@ -359,7 +359,7 @@ final class TypeHintValidator
     private static function classFlags(string $class): array
     {
         if (isset(self::$classFlags[$class])) {
-            return self::$classFlags[$class]; // @pest-mutate-ignore: RemoveEarlyReturn
+            return self::$classFlags[$class];
         }
 
         return self::$classFlags[$class] = [
@@ -386,7 +386,7 @@ final class TypeHintValidator
             return $parent === false ? null : $parent->getName();
         }
 
-        $name = ltrim($name, '\\'); // @pest-mutate-ignore: UnwrapLtrim
+        $name = ltrim($name, '\\');
 
         return Value::isResolvableClassName($name) ? $name : null;
     }

@@ -57,11 +57,11 @@ final readonly class Ip implements Field
         $dots = 0;
         $partStart = 0;
 
-        for ($i = 0; $i <= $len; $i++) { // @pest-mutate-ignore: DecrementInteger,IncrementInteger
+        for ($i = 0; $i <= $len; $i++) {
             if ($i === $len || $s[$i] === '.') {
                 $partLen = $i - $partStart;
 
-                if ($partLen < 1 || $partLen > 3) { // @pest-mutate-ignore: IncrementInteger
+                if ($partLen < 1 || $partLen > 3) {
                     return false;
                 }
 
@@ -84,7 +84,7 @@ final readonly class Ip implements Field
                 }
 
                 if ($i === $len) {
-                    break; // @pest-mutate-ignore: BreakToContinue
+                    break;
                 }
 
                 $dots++;
@@ -99,15 +99,15 @@ final readonly class Ip implements Field
     {
         $len = strlen($s);
 
-        if ($len === 0 || $len > 45) { // @pest-mutate-ignore: BooleanOrToBooleanAnd,DecrementInteger,GreaterToGreaterOrEqual,IncrementInteger
-            return false; // @pest-mutate-ignore: RemoveEarlyReturn
+        if ($len === 0 || $len > 45) {
+            return false;
         }
 
         $groups = 0;
         $compressed = false;
         $i = 0;
 
-        if ($len >= 2 && $s[0] === ':' && $s[1] === ':') { // @pest-mutate-ignore: DecrementInteger
+        if ($len >= 2 && $s[0] === ':' && $s[1] === ':') {
             $compressed = true;
             $i = 2;
         } elseif ($s[0] === ':') {
@@ -117,12 +117,12 @@ final readonly class Ip implements Field
         while ($i < $len) {
             $start = $i;
 
-            while ($i < $len && $s[$i] !== ':') { // @pest-mutate-ignore: SmallerToSmallerOrEqual
+            while ($i < $len && $s[$i] !== ':') {
                 $i++;
             }
 
             $group = substr($s, $start, $i - $start);
-            $hasDigit = strpbrk($group, '0123456789') !== false; // @pest-mutate-ignore: FalseToTrue
+            $hasDigit = strpbrk($group, '0123456789') !== false;
             $hasDot = str_contains($group, '.');
 
             if ($hasDot) {
@@ -139,17 +139,17 @@ final readonly class Ip implements Field
                 $groups++;
             }
 
-            if ($i < $len) { // @pest-mutate-ignore: SmallerToSmallerOrEqual
+            if ($i < $len) {
                 if ($i + 1 < $len && $s[$i + 1] === ':') {
                     if ($compressed) {
                         return false;
                     }
 
                     $compressed = true;
-                    $i += 2; // @pest-mutate-ignore: IncrementInteger
+                    $i += 2;
 
                     if ($i === $len) {
-                        break; // trailing :: // @pest-mutate-ignore: BreakToContinue
+                        break; // trailing ::
                     }
                 } else {
                     $i++;
