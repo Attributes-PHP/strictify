@@ -33,7 +33,16 @@ describe('Regex validation', function () {
 
         $result = validate(['value' => $value], $model);
         expect($result->value)->toBe($value);
-    })->with(['abc', 'a', 'abcdefghijklmnopqrstuvwxyz']);
+    })->with(['abc', 'a', 'abcdefghijklmnopqrstuvwxyz', 'aaa']);
+
+    it('supports patterns with modifiers', function () {
+        $model = new class extends BaseModel {
+            #[Regex('/^abc$/i')]
+            public mixed $value;
+        };
+
+        expect(validate(['value' => 'ABC'], $model)->value)->toBe('ABC');
+    });
 
     it('reports an error for non-matching strings', function (string $value) {
         $model = new class extends BaseModel {
@@ -52,7 +61,7 @@ describe('Regex validation', function () {
     it('reports an error for non-string values', function () {
         $model = new class extends BaseModel {
             #[Regex('/x/')]
-            public $value;
+            public mixed $value;
         };
 
         try {
@@ -61,7 +70,15 @@ describe('Regex validation', function () {
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['value' => ["Must match the pattern '/x/'"]]);
         }
-    });
+    })->with([
+        123,
+        42.5,
+        true,
+        false,
+        null,
+        [[123]],
+        new \stdClass,
+    ]);
 
     it('rejects a pattern that does not compile when the field is first compiled', function () {
         $model = new class extends BaseModel {
@@ -76,4 +93,30 @@ describe('Regex validation', function () {
             '::$value: the pattern does not compile: missing closing parenthesis at offset 1.',
         );
     });
+});
+
+describe('Regex::patternError', function () {
+    it('accepts compilable patterns', function (string $pattern) {
+        expect(Regex::patternError($pattern))->toBeNull();
+    })->with([
+        '/^a+$/',
+        '/^a+$/i',
+        '~foo~imsx',
+        '{a}',
+        '#[0-9]+#u',
+    ]);
+
+    it('rejects malformed patterns with a reason', function (string $pattern, string $reason) {
+        expect(Regex::patternError($pattern))->toBe($reason);
+    })->with([
+        'empty pattern' => ['', 'the pattern is empty.'],
+        'alphanumeric delimiter' => ['abc', 'the delimiter must not be alphanumeric, a backslash or whitespace.'],
+        'backslash delimiter' => ['\\abc', 'the delimiter must not be alphanumeric, a backslash or whitespace.'],
+        'whitespace delimiter' => [" a/", 'the delimiter must not be alphanumeric, a backslash or whitespace.'],
+        'missing closing delimiter' => ['/abc', 'no ending delimiter was found.'],
+        'unknown modifier' => ['/a/z', "unknown modifier 'z'."],
+        'duplicate modifier' => ['/a/ii', "duplicate modifier 'i'."],
+        'NUL byte in body' => ["/\0/", 'the pattern contains a NUL byte.'],
+        'unbalanced bracket delimiter' => ['{a', 'no ending delimiter was found.'],
+    ]);
 });
