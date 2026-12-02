@@ -282,6 +282,13 @@ describe('Url $protocol and $domain combined', function () {
 });
 
 describe('Url constructor arguments', function () {
+    it('validates arguments at compile time', function () {
+        expect((new Url(protocol: ''))->argError())->toBe('$protocol must not be empty.');
+        expect((new Url(protocol: []))->argError())->toBe('$protocol must declare at least one entry.');
+        expect((new Url(domain: ['ok', '']))->argError())->toBe('$domain must not contain an empty string.');
+        expect((new Url())->argError())->toBeNull();
+    });
+
     it('defaults both to null and keeps them as given', function () {
         expect((new Url)->protocol)->toBeNull()
             ->and((new Url)->domain)
