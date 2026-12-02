@@ -41,11 +41,13 @@ final readonly class Contains implements Field
                 $found = false;
 
                 foreach ($value as $element) {
-                    if ($needle === $element) {
-                        $found = true;
-
-                        break;
+                    if ($needle !== $element) {
+                        continue;
                     }
+
+                    $found = true;
+
+                    break;
                 }
 
                 if (!$found) {

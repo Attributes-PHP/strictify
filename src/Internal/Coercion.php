@@ -180,6 +180,6 @@ final class Coercion
      */
     private static function inIntRange(float $value): bool
     {
-        return $value >= -9.223372036854776E+18 && $value < 9.223372036854776E+18;
+        return $value >= -9.223_372_036_854_776E+18 && $value < 9.223_372_036_854_776E+18;
     }
 }

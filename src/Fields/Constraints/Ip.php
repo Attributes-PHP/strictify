@@ -58,38 +58,40 @@ final readonly class Ip implements Field
         $partStart = 0;
 
         for ($i = 0; $i <= $len; $i++) {
-            if ($i === $len || $s[$i] === '.') {
-                $partLen = $i - $partStart;
-
-                if ($partLen < 1 || $partLen > 3) {
-                    return false;
-                }
-
-                if ($partLen > 1 && $s[$partStart] === '0') {
-                    return false;
-                }
-
-                $octet = 0;
-
-                for ($j = $partStart; $j < $i; $j++) {
-                    if ($s[$j] < '0' || $s[$j] > '9') {
-                        return false;
-                    }
-
-                    $octet = ($octet * 10) + (ord($s[$j]) - ord('0'));
-                }
-
-                if ($octet > 255) {
-                    return false;
-                }
-
-                if ($i === $len) {
-                    break;
-                }
-
-                $dots++;
-                $partStart = $i + 1;
+            if (!($i === $len || $s[$i] === '.')) {
+                continue;
             }
+
+            $partLen = $i - $partStart;
+
+            if ($partLen < 1 || $partLen > 3) {
+                return false;
+            }
+
+            if ($partLen > 1 && $s[$partStart] === '0') {
+                return false;
+            }
+
+            $octet = 0;
+
+            for ($j = $partStart; $j < $i; $j++) {
+                if ($s[$j] < '0' || $s[$j] > '9') {
+                    return false;
+                }
+
+                $octet = ($octet * 10) + (ord($s[$j]) - ord('0'));
+            }
+
+            if ($octet > 255) {
+                return false;
+            }
+
+            if ($i === $len) {
+                break;
+            }
+
+            $dots++;
+            $partStart = $i + 1;
         }
 
         return $dots === 3;

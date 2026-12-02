@@ -31,9 +31,9 @@ final class Masks
 
     public const OBJECT = 256;
 
-    public const DICT = 268435456;
+    public const DICT = 268_435_456;
 
-    public const ALL_BITS = 268435964;
+    public const ALL_BITS = 268_435_964;
 
     /**
      * The basic type names in mask order, used for "Must be" messages.

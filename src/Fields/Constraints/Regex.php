@@ -150,11 +150,13 @@ final readonly class Regex implements Field
         $detail = $warning ?? '';
 
         foreach (['preg_match(): Compilation failed: ', 'preg_match(): '] as $prefix) {
-            if (str_starts_with($detail, $prefix)) {
-                $detail = substr($detail, strlen($prefix));
-
-                break;
+            if (!str_starts_with($detail, $prefix)) {
+                continue;
             }
+
+            $detail = substr($detail, strlen($prefix));
+
+            break;
         }
 
         return sprintf('the pattern does not compile: %s.', $detail);

@@ -18,7 +18,7 @@ enum Type: int
 
     case sequence = 128;
 
-    case dict = 268435456;
+    case dict = 268_435_456;
 
     case object = 256;
 }

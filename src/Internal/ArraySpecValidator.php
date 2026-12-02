@@ -1000,9 +1000,11 @@ final class ArraySpecValidator
         $parts = [];
 
         foreach (Masks::BASIC_NAMES as [$mask, $name]) {
-            if ($mask !== Masks::NULL && ($arm->basicMask & $mask) === $mask) {
-                $parts[] = $name;
+            if (!($mask !== Masks::NULL && ($arm->basicMask & $mask) === $mask)) {
+                continue;
             }
+
+            $parts[] = $name;
         }
 
         if ($parts !== []) {
