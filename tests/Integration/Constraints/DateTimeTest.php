@@ -17,6 +17,14 @@ use ValueError;
 use function Attributes\Strictify\validate;
 
 describe('DateTime constraint constructor argument validation', function () {
+    it('rejects a non-DateTimeZone timezone object', function () {
+        new DateTime(timezone: new \stdClass);
+    })->throws(TypeError::class);
+
+    it('rejects an invalid timezone identifier', function () {
+        new DateTime(timezone: 'Mars/Olympus');
+    })->throws(ValueError::class, 'Argument #2 ($timezone) must be a valid timezone identifier');
+
     it('applies the stub defaults when no arguments are given', function () {
         $constraint = new DateTime;
 
@@ -36,9 +44,11 @@ describe('DateTime constraint constructor argument validation', function () {
 
         expect($constraint->timezone)->toBe($timezone);
     })->with([
+        'Europe/Paris',
         'UTC',
         null,
         new DateTimeZone('Europe/London'),
+        new DateTimeZone('UTC')
     ]);
 
     it('accepts both arguments together', function () {

@@ -319,7 +319,6 @@ it('DateTime format constraint rejects wrong date format on DateTime-typed prope
     validate(['d' => '01/01/1994'], $model);
 })->throws(ValidationException::class);
 
-
 describe('toDict mode argument', function () {
     it('json mode (default) serializes enums to their value and DateTime to a string', function () {
         $model = new class extends BaseModel {
@@ -369,8 +368,13 @@ describe('toDict mode argument', function () {
     });
 
     it('mode propagates into nested models and arrays', function () {
+        class Profile extends BaseModel
+        {
+            public EnumStrTwoValues $level;
+        }
+
         $model = new class extends BaseModel {
-            public BaseModelTestProfile $profile;
+            public Profile $profile;
             #[Sequence(of: EnumIntTwoValues::class)]
             public array $scores;
         };
@@ -421,8 +425,3 @@ describe('toDict mode argument', function () {
         $model->toDict(mode: 'yaml');
     })->throws(ValueError::class, 'must be "json" or "php"');
 });
-
-class BaseModelTestProfile extends BaseModel
-{
-    public EnumStrTwoValues $level;
-}

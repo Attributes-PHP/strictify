@@ -417,9 +417,11 @@ final class Constraints
         $unionNames = [];
 
         foreach ($arms as $arm) {
-            if (is_string($arm)) {
-                $unionNames[] = strtolower(ltrim($arm, '\\'));
+            if (!is_string($arm)) {
+                continue;
             }
+
+            $unionNames[] = strtolower(ltrim($arm, '\\'));
         }
 
         if (count($unionNames) !== count($hintNames)) {

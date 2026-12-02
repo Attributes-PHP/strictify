@@ -94,9 +94,11 @@ final class Union implements Field
                 $members = [];
 
                 foreach ($arm->of as $class) {
-                    if (is_string($class)) {
-                        $members[] = $class;
+                    if (!is_string($class)) {
+                        continue;
                     }
+
+                    $members[] = $class;
                 }
 
                 $parts[] = $members === [] ? 'mixed' : implode(' and ', $members);
@@ -179,9 +181,11 @@ final class Union implements Field
         $names = [];
 
         foreach (Masks::BASIC_NAMES as [$bit, $name]) {
-            if (($mask & $bit) === $bit) {
-                $names[] = $name;
+            if (($mask & $bit) !== $bit) {
+                continue;
             }
+
+            $names[] = $name;
         }
 
         return $names === [] ? 'mixed' : implode(', ', $names);

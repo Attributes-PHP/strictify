@@ -135,11 +135,13 @@ final class TypeHintValidator
                 $matches = true;
 
                 foreach ($members as $member) {
-                    if (!$value instanceof $member) {
-                        $matches = false;
-
-                        break;
+                    if ($value instanceof $member) {
+                        continue;
                     }
+
+                    $matches = false;
+
+                    break;
                 }
 
                 if ($matches) {

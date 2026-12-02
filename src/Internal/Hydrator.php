@@ -174,7 +174,7 @@ final class Hydrator
             $constraintsValid = true;
 
             foreach ($entry['constraints'] as $constraint) {
-                if (!Constraints::run(
+                if (Constraints::run(
                     $constraint,
                     $value,
                     $parentPath,
@@ -183,11 +183,13 @@ final class Hydrator
                     $configs,
                     $errors,
                 )) {
-                    $constraintsValid = false;
+                    continue;
+                }
 
-                    if ($configs->stopAtFirstError) {
-                        return false;
-                    }
+                $constraintsValid = false;
+
+                if ($configs->stopAtFirstError) {
+                    return false;
                 }
             }
 
@@ -362,7 +364,7 @@ final class Hydrator
      */
     private static function isVirtual(ReflectionProperty $property): bool
     {
-        return PHP_VERSION_ID >= 80400 && $property->isVirtual();
+        return PHP_VERSION_ID >= 80_400 && $property->isVirtual();
     }
 
     /**

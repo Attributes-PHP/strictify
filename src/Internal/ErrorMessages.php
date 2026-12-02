@@ -356,18 +356,22 @@ final class ErrorMessages
         $basicTotal = 0;
 
         foreach (Masks::BASIC_NAMES as [$mask, $name]) {
-            if ($basicMask & $mask) {
-                $basicNames[] = $name;
-                $basicTotal++;
+            if (!($basicMask & $mask)) {
+                continue;
             }
+
+            $basicNames[] = $name;
+            $basicTotal++;
         }
 
         $hasEnum = false;
 
         foreach ($named as $name) {
-            if (enum_exists($name)) {
-                $hasEnum = true;
+            if (!enum_exists($name)) {
+                continue;
             }
+
+            $hasEnum = true;
         }
 
         // Basic types only

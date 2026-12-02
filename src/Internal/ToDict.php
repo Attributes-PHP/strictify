@@ -175,6 +175,6 @@ final class ToDict
      */
     private static function hasHooks(ReflectionProperty $property): bool
     {
-        return PHP_VERSION_ID >= 80400 && $property->getHooks() !== [];
+        return PHP_VERSION_ID >= 80_400 && $property->getHooks() !== [];
     }
 }
