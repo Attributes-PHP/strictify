@@ -747,3 +747,30 @@ describe('ModelConfigs extra: allow', function () {
             ->toBe(1);
     });
 });
+
+describe('ModelConfigs option casing', function () {
+    it('accepts an uppercase alias generator', function () {
+        $model = new
+            #[ModelConfigs(aliasGenerator: 'SNAKE')]
+            class extends BaseModel {
+                public string $firstName;
+            };
+
+        expect(validate(['first_name' => 'ada'], $model)->firstName)->toBe('ada');
+    });
+
+    it('accepts an uppercase extra mode', function () {
+        $model = new
+            #[ModelConfigs(extra: 'FORBID')]
+            class extends BaseModel {
+                public int $x;
+            };
+
+        try {
+            validate(['x' => 1, 'zzz' => 2], $model);
+            expect(false)->toBeTrue();
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['zzz' => ['Extra inputs are not permitted']]);
+        }
+    });
+});
