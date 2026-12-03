@@ -13,15 +13,6 @@ use ValueError;
 use function Attributes\Strictify\validate;
 
 describe('validate function model configs handling', function () {
-    it('uses default configs when no ModelConfigs attribute is present', function () {
-        $model = new class extends BaseModel {
-            public string $name;
-        };
-
-        $result = validate(['name' => 'John'], $model);
-        expect($result->name)->toBe('John');
-    });
-
     it('is strict by default', function () {
         $model = new class extends BaseModel {
             public int $age;

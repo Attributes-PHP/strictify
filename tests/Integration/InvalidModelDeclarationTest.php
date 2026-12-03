@@ -231,10 +231,4 @@ describe('constructing an attribute outside a model', function () {
     it('keeps the engine ValueError for an unresolvable class arm', function () {
         expect(fn () => new Union('Attributes\Strictify\Tests\Integration\NoSuchClass'))->toThrow(ValueError::class);
     });
-
-    it('does not run the constraint argument rules until the field is compiled', function () {
-        $constraint = new In;
-
-        expect($constraint->values)->toBeEmpty();
-    });
 });

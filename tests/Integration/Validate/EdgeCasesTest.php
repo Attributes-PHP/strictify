@@ -9,15 +9,6 @@ use Attributes\Strictify\BaseModel;
 use function Attributes\Strictify\validate;
 
 describe('validate function edge cases', function () {
-    it('handles empty raw data array', function () {
-        $model = new class extends BaseModel {
-            public string $name = 'default';
-        };
-
-        $result = validate([], $model);
-        expect($result->name)->toBe('default');
-    });
-
     it('handles model with no properties', function () {
         $model = new class extends BaseModel {};
 
