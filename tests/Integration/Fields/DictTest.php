@@ -10,6 +10,7 @@ use Attributes\Strictify\Fields\Dict;
 use Attributes\Strictify\Fields\Intersection;
 use Attributes\Strictify\Fields\Sequence;
 use Attributes\Strictify\Fields\Union;
+use Attributes\Strictify\ModelConfigs;
 use Attributes\Strictify\Tests\Models\Enums\EnumStrTwoValues;
 use Attributes\Strictify\Type;
 use DateTimeInterface;
@@ -80,6 +81,41 @@ describe('Dict constructor argument validation', function () {
         ValueError::class,
         'Dict::__construct(): Argument #2 ($of) must be a valid class, interface or enum, "DoesNotExist" given',
     );
+});
+
+describe('Dict key and value error collection', function () {
+    it('collects key and value errors without stopAtFirstError', function () {
+        $model = new class extends BaseModel {
+            #[Dict(key: Type::string, of: Type::int)]
+            public array $map;
+        };
+
+        try {
+            validate(['map' => ['a' => 1, 2 => 'x', 'b' => 'y']], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'map.2' => ['Must be string'],
+                'map.b' => ['Must be integer'],
+            ]);
+        }
+    });
+
+    it('reports only the first bad key with stopAtFirstError', function () {
+        $model = new
+            #[ModelConfigs(stopAtFirstError: true)]
+            class extends BaseModel {
+                #[Dict(key: Type::string, of: Type::int)]
+                public array $map;
+            };
+
+        try {
+            validate(['map' => ['a' => 1, 2 => 'x', 'b' => 'y']], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['map.2' => ['Must be string']]);
+        }
+    });
 });
 
 describe('Dict $uniqueValues', function () {

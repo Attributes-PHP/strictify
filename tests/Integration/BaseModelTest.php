@@ -107,6 +107,14 @@ it('toDict skips uninitialized properties', function () {
     };
 
     expect($model->toDict())->toBe(['name' => 'default', 'age' => null]);
+
+    // an uninitialized property in the middle is skipped, the later ones are kept
+    $midway = new class extends BaseModel {
+        public int $a;
+        public string $b = 'x';
+    };
+
+    expect($midway->toDict())->toBe(['b' => 'x']);
 });
 
 it('toDict skips private/protected properties', function () {

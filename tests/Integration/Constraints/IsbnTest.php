@@ -27,6 +27,7 @@ describe('Isbn constraint', function () {
         '978-0-306-40615-7',   // dashes stripped
         '978-0-13-468599-1',
         '0-306-40615-2',
+        '0-8044-2957-X',       // X check digit with dashes
     ]);
 
     it('rejects invalid ISBNs', function (mixed $value) {
@@ -49,6 +50,7 @@ describe('Isbn constraint', function () {
         '9780306406158',
         '97831614841XX',
         '12345678X',           // X only allowed as the last ISBN-10 char
+        '0-8044-295X-7',       // X in the middle of a correctly sized ISBN-10
         '123456789012',        // 12 digits: neither 10 nor 13
         '',
         123,

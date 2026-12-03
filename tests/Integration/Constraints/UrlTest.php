@@ -144,6 +144,9 @@ describe('Url $domain restriction', function () {
         'ftp://user:pass@example.com/x',
         'https://user:secret@example.com:8443/path?q=1',
         'http://EXAMPLE.com',
+        'https://example.com?q=1',                        // query without a path
+        'https://example.com#f',                          // fragment without a path
+        'https://user:pass@example.com:8080/path?q=1#f',  // userinfo, port and fragment
     ]);
 
     it('accepts any host in the declared array', function (string $value) {
@@ -187,14 +190,14 @@ describe('Url $domain restriction', function () {
         'http://example.co.uk',
     ]);
 
-    it('matches the whole host: subdomains are not implied', function (string $invalidSubdomainUrl) {
+    it('matches the whole host: subdomains and suffixed hosts are not implied', function (string $invalidUrl) {
         $model = new class extends BaseModel {
             #[Url(domain: 'example.com')]
             public string $value;
         };
 
         try {
-            validate(['value' => $invalidSubdomainUrl], $model);
+            validate(['value' => $invalidUrl], $model);
             expect(false)->toBeTrue('expected a ValidationException');
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['value' => ["Must be a URL on an allowed domain: 'example.com'"]]);
@@ -204,6 +207,10 @@ describe('Url $domain restriction', function () {
         'https://world.example.com',
         'ftp://world.example.com',
         'ftp://user:pass@ftp.example.com/x',
+        'https://example.com.evil.com',      // the declared host as a prefix
+        'https://user:pw@other.com:8080/x',  // userinfo and port on another host
+        'https://other.com?q=1',             // query right after the authority
+        'https://other.com#f',               // fragment right after the authority
     ]);
 });
 

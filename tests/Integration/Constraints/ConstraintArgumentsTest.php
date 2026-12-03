@@ -18,6 +18,7 @@ use Attributes\Strictify\Fields\Constraints\Regex;
 use Attributes\Strictify\Fields\Constraints\Size;
 use Attributes\Strictify\Fields\Constraints\StartsWith;
 use Attributes\Strictify\Fields\Constraints\Url;
+use TypeError;
 
 use function Attributes\Strictify\validate;
 
@@ -190,6 +191,22 @@ describe('constraint attribute argument rules', function () {
             ->toThrow(InvalidBaseModelException::class)
             ->and(fn () => validate(['value' => 5], $model))
             ->toThrow(InvalidBaseModelException::class);
+    });
+
+    it('wraps a constraint constructor type error with code 0', function () {
+        $model = new class extends BaseModel {
+            #[Min('fifteen')]
+            public int $value;
+        };
+
+        try {
+            validate(['value' => 5], $model);
+            expect(false)->toBeTrue('expected an InvalidBaseModelException');
+        } catch (InvalidBaseModelException $e) {
+            expect($e->getCode())->toBe(0);
+            expect($e->getMessage())->toContain('must be of type int|float, string given');
+            expect($e->getPrevious())->toBeInstanceOf(TypeError::class);
+        }
     });
 
     it('accepts the degenerate-but-satisfiable arguments', function () {
