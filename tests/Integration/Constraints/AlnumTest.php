@@ -53,4 +53,32 @@ describe('Alnum constraint extra characters', function () {
 
         expect(validate(['value' => 'a-b1'], $model)->value)->toBe('a-b1');
     });
+
+    it('accepts each declared extra character', function (string $value) {
+        $model = new class extends BaseModel {
+            #[Alnum(extra: '-_')]
+            public mixed $value;
+        };
+
+        expect(validate(['value' => $value], $model)->value)->toBe($value);
+    })->with([
+        'dash' => ['ab-1'],
+        'underscore' => ['ab_1'],
+    ]);
+
+    it('rejects characters outside the declared set', function (string $value) {
+        $model = new class extends BaseModel {
+            #[Alnum(extra: '-_')]
+            public mixed $value;
+        };
+
+        try {
+            validate(['value' => $value], $model);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['value' => ['Must contain only letters and numbers']]);
+        }
+    })->with([
+        'undeclared symbol' => ['ab!'],
+    ]);
 });
