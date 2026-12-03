@@ -203,7 +203,7 @@ describe('Email constructor', function () {
         'object' => [new \stdClass, 'Argument #1 ($domain) must be of type array|string|null, stdClass given'],
         'array with null' => [['example.com', null], 'Argument #1 ($domain) must contain only strings, null given'],
         'array with int' => [['example.com', 1], 'Argument #1 ($domain) must contain only strings, int given'],
-        'array with bool' => [['example.com', true], 'Argument #1 ($domain) must contain only strings, bool given'],
+        'array with bool' => [['example.com', true], 'Argument #1 ($domain) must contain only strings, true given'],
         'array with float' => [['example.com', 2.5], 'Argument #1 ($domain) must contain only strings, float given'],
         'array with array' => [['example.com', ['ok@.com']], 'Argument #1 ($domain) must contain only strings, array given'],
         'array with object' => [['example.com', new \stdClass], 'Argument #1 ($domain) must contain only strings, stdClass given'],

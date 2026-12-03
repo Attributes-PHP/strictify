@@ -14,7 +14,9 @@ use Stringable;
 final class Value
 {
     /**
-     * The type name of a value as the engine renders it in error messages.
+     * The name the engine reports for a value in its own "must be of type X,
+     * Y given" messages: booleans print as the value itself (true/false),
+     * every other type prints as a type name.
      */
     public static function typeName(mixed $value): string
     {
@@ -23,7 +25,7 @@ final class Value
         }
 
         if (is_bool($value)) {
-            return 'bool';
+            return $value ? 'true' : 'false';
         }
 
         if (is_int($value)) {

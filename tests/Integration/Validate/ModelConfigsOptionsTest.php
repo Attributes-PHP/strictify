@@ -618,7 +618,7 @@ describe('ModelConfigs option types', function () {
             };
 
         expect(fn () => validate(['value' => 'x'], $model))
-            ->toThrow(InvalidBaseModelException::class, 'Argument #5 ($extra) must be of type ?string, bool given');
+            ->toThrow(InvalidBaseModelException::class, 'Argument #5 ($extra) must be of type ?string, true given');
     });
 
     it('keeps failing on a bad option instead of caching a partial parse', function () {

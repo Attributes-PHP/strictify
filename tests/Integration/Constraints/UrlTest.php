@@ -324,15 +324,16 @@ describe('Url constructor arguments', function () {
         'protocol array with null' => [[null, 'https'], null, 'Argument #1 ($protocol) must contain only strings, null given'],
         'protocol array with int' => [['https', 1], null, 'Argument #1 ($protocol) must contain only strings, int given'],
         'protocol array with float' => [['https', 'http', 1.6], null, 'Argument #1 ($protocol) must contain only strings, float given'],
-        'protocol array with bool' => [['https', true], null, 'Argument #1 ($protocol) must contain only strings, bool given'],
+        'protocol array with bool' => [['https', true], null, 'Argument #1 ($protocol) must contain only strings, true given'],
         'protocol array with array' => [['https', ['ex.com']], null, 'Argument #1 ($protocol) must contain only strings, array given'],
         'protocol array with object' => [[new \stdClass, 'https'], null, 'Argument #1 ($protocol) must contain only strings, stdClass given'],
         // Domain
         'domain int' => [null, 42, 'Argument #2 ($domain) must be of type array|string|null, int given'],
+        'domain bool' => [null, false, 'Argument #2 ($domain) must be of type array|string|null, false given'],
         'domain array with null' => [null, ['example.com', null], 'Argument #2 ($domain) must contain only strings, null given'],
         'domain array with int' => [null, ['example.com', 1], 'Argument #2 ($domain) must contain only strings, int given'],
         'domain array with float' => [null, ['example.com', 1.5], 'Argument #2 ($domain) must contain only strings, float given'],
-        'domain array with bool' => [null, ['example.com', false], 'Argument #2 ($domain) must contain only strings, bool given'],
+        'domain array with bool' => [null, ['example.com', false], 'Argument #2 ($domain) must contain only strings, false given'],
         'domain array with array' => [null, ['example.com', ['hey.com']], 'Argument #2 ($domain) must contain only strings, array given'],
         'domain array with object' => [null, ['example.com', new \stdClass], 'Argument #2 ($domain) must contain only strings, stdClass given'],
 
