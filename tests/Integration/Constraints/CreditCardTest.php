@@ -20,9 +20,12 @@ describe('CreditCard constraint', function () {
         $result = validate(['value' => $value], $model);
         expect($result->value)->toBe($value);
     })->with([
+        '4111111111111111',
         '4111 1111 1111 1111',
-        '5500-0000-0000-0004',
-        '378282246310005',
+        '4111-1111-1111-1111',
+        '378282246310005',   // amex, 15 digits
+        '6011111111111117',  // discover
+        '5500005555555559',  // mastercard
     ]);
 
     it('reports an error for invalid values', function (mixed $value) {
@@ -39,8 +42,13 @@ describe('CreditCard constraint', function () {
         }
     })->with([
         '4111 1111 1111 1112',
-        '1234',
         'abcd',
         42,
+        '4111111111111112',        // bad luhn
+        '411',                     // too short
+        str_repeat('4', 20),       // too long
+        '4111a11111111111',        // non-digit
+        '',
+        4111111111111111,
     ]);
 });
