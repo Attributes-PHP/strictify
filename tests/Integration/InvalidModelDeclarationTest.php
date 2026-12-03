@@ -12,9 +12,12 @@ use Attributes\Strictify\Fields\Constraints\Email;
 use Attributes\Strictify\Fields\Constraints\In;
 use Attributes\Strictify\Fields\Constraints\Min;
 use Attributes\Strictify\Fields\Constraints\Size;
+use Attributes\Strictify\Fields\Dict;
+use Attributes\Strictify\Fields\Intersection;
 use Attributes\Strictify\Fields\Sequence;
 use Attributes\Strictify\Fields\Union;
 use Attributes\Strictify\Type;
+use stdClass;
 use TypeError;
 use ValueError;
 
@@ -67,10 +70,14 @@ describe('invalid model declarations', function () {
             public array $items;
         };
 
-        expect(fn () => validate(['items' => [1]], $model))->toThrow(
-            InvalidBaseModelException::class,
-            'must be of type int|float',
-        );
+        try {
+            validate(['items' => [1]], $model);
+            expect(false)->toBeTrue('InvalidBaseModelException expected');
+        } catch (InvalidBaseModelException $e) {
+            expect($e->getMessage())->toContain('must be of type int|float');
+            expect($e->getCode())->toBe(0);
+            expect($e->getPrevious())->toBeInstanceOf(TypeError::class);
+        }
     });
 
     it('wraps an argument rule of a constraint', function () {
@@ -96,6 +103,118 @@ describe('invalid model declarations', function () {
             expect(false)->toBeTrue('InvalidBaseModelException expected');
         } catch (StrictifyThrowable $e) {
             expect($e)->toBeInstanceOf(InvalidBaseModelException::class);
+        }
+    });
+});
+
+describe('invalid array spec declarations', function () {
+    it('wraps an unsupported arm object with the original code and previous exception', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: new stdClass)]
+            public array $items;
+        };
+
+        try {
+            validate(['items' => []], $model);
+            expect(false)->toBeTrue('InvalidBaseModelException expected');
+        } catch (InvalidBaseModelException $e) {
+            expect($e->getMessage())->toBe(
+                'Unsupported type "stdClass" in an Attributes\Strictify array type attribute.',
+            );
+            expect($e->getCode())->toBe(0);
+            expect($e->getPrevious())->toBeInstanceOf(ValueError::class);
+        }
+    });
+
+    it('rejects a zero type mask in an arm', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: 0)]
+            public array $items;
+        };
+
+        validate(['items' => [1]], $model);
+    })->throws(
+        InvalidBaseModelException::class,
+        'Unsupported type value 0 in an Attributes\Strictify array type attribute.',
+    );
+
+    it('rejects a type mask with foreign bits', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: 268435965)]
+            public array $items;
+        };
+
+        validate(['items' => [1]], $model);
+    })->throws(
+        InvalidBaseModelException::class,
+        'Unsupported type value 268435965 in an Attributes\Strictify array type attribute.',
+    );
+
+    it('rejects a non-class Intersection arm', function () {
+        $model = new class extends BaseModel {
+            #[Intersection(Type::int)]
+            public array $items;
+        };
+
+        validate(['items' => []], $model);
+    })->throws(InvalidBaseModelException::class, 'Intersection types must be class names.');
+
+    it('rejects a dict declaration without both key and of', function () {
+        $model = new class extends BaseModel {
+            #[Dict(of: Type::int)]
+            public array $map;
+        };
+
+        validate(['map' => []], $model);
+    })->throws(InvalidBaseModelException::class, 'must declare both key and of types');
+
+    it('rejects a reference to the attribute declared on the same property', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: Sequence::class)]
+            public array $items;
+        };
+
+        validate(['items' => []], $model);
+    })->throws(InvalidBaseModelException::class, 'references itself');
+
+    it('rejects a reference to an attribute not declared on the property', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: Dict::class)]
+            public array $items;
+        };
+
+        validate(['items' => []], $model);
+    })->throws(InvalidBaseModelException::class, 'references an attribute not declared on the property');
+
+    it('rejects an invalid $sorted direction declared on the attribute', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: Type::int, sorted: 'sideways')]
+            public array $items;
+        };
+
+        validate(['items' => [1]], $model);
+    })->throws(
+        InvalidBaseModelException::class,
+        'must declare $sorted as "asc", "ASC", "desc", "DESC" or null, sideways given.',
+    );
+
+    it('reports the looked-up names for an unresolvable arm', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: 'NoSuchArm')]
+            public array $items;
+        };
+
+        try {
+            validate(['items' => []], $model);
+            expect(false)->toBeTrue('InvalidBaseModelException expected');
+        } catch (InvalidBaseModelException $e) {
+            $ns = (new \ReflectionClass($model::class))->getNamespaceName();
+
+            expect($e->getMessage())->toBe(sprintf(
+                'Type "NoSuchArm" for property "items" of class "%s" could not be found: looked for "%s" and "NoSuchArm".',
+                $model::class,
+                $ns.'\NoSuchArm',
+            ));
         }
     });
 });

@@ -564,3 +564,58 @@ describe('constraint error messages', function () {
         }
     });
 });
+
+/* Placeholders are filled after the message is chosen, so an overridden
+ * template can echo the offending value and the expected one. */
+describe('placeholder substitution', function () {
+    it('renders the received value in {value} of a constraint message', function () {
+        $model = new class extends BaseModel {
+            #[Min(10), ErrorMessage(min: 'too small: {value}')]
+            public int $n;
+        };
+
+        try {
+            validate(['n' => 3], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['n' => ['too small: 3']]);
+        }
+    });
+
+    it('renders both bounds in {expected} of a between message', function () {
+        $model = new class extends BaseModel {
+            #[Between(5, 10), ErrorMessage(between: 'pick {expected}')]
+            public int $n;
+        };
+
+        try {
+            validate(['n' => 3], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['n' => ['pick 5 and 10']]);
+        }
+    });
+
+    it('renders the received value in {value} of the type message', function (mixed $input, string $rendered) {
+        $model = new class extends BaseModel {
+            #[ErrorMessage(type: 'bad {value} for {field}')]
+            public string $n;
+        };
+
+        try {
+            validate(['n' => $input], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['n' => ['bad '.$rendered.' for n']]);
+        }
+    })->with([
+        'int' => [42, '42'],
+        'nan' => [NAN, 'NAN'],
+        'inf' => [INF, 'INF'],
+        'negative inf' => [-INF, '-INF'],
+        'one decimal' => [0.5, '0.5'],
+        'three decimals' => [123.456, '123.456'],
+        'third' => [1 / 3, '0.3333333333333333'],
+        'needs 17 digits' => [0.1 + 0.2, '0.30000000000000004'],
+    ]);
+});

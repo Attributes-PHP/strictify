@@ -111,6 +111,24 @@ describe('Sequence $sorted', function () {
         expect(validate(['tags' => ['b', 'c', 'a']], $model)->tags)->toBe(['c', 'b', 'a']);
     });
 
+    it('sorts the values after coercing them in loose mode', function () {
+        $asc = new
+            #[ModelConfigs(strict: false)]
+            class extends BaseModel {
+                #[Sequence(Type::int, sorted: 'ASC')]
+                public array $values;
+            };
+        $desc = new
+            #[ModelConfigs(strict: false)]
+            class extends BaseModel {
+                #[Sequence(Type::int, sorted: 'desc')]
+                public array $values;
+            };
+
+        expect(validate(['values' => ['3', '1', '2']], $asc)->values)->toBe([1, 2, 3]);
+        expect(validate(['values' => ['1', '3', '2']], $desc)->values)->toBe([3, 2, 1]);
+    });
+
     it('keeps the input order and keys when $sorted is null', function () {
         $model = new class extends BaseModel {
             #[Sequence(Type::int, sorted: null, sequential: false)]
@@ -262,6 +280,74 @@ describe('Sequence sequential key validation', function () {
     });
 });
 
+describe('Sequence error collection', function () {
+    it('collects every element error by default', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: Type::int)]
+            public array $values;
+        };
+
+        try {
+            validate(['values' => ['x', 'y']], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'values.0' => ['Must be integer'],
+                'values.1' => ['Must be integer'],
+            ]);
+        }
+    });
+
+    it('stops at the first element error with stopAtFirstError', function () {
+        $model = new
+            #[ModelConfigs(stopAtFirstError: true)]
+            class extends BaseModel {
+                #[Sequence(of: Type::int)]
+                public array $values;
+            };
+
+        try {
+            validate(['values' => ['x', 'y', 'z']], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['values.0' => ['Must be integer']]);
+        }
+    });
+
+    it('collects every key gap by default and stops at the first with stopAtFirstError', function () {
+        $all = new class extends BaseModel {
+            #[Sequence(of: Type::int)]
+            public array $values;
+        };
+
+        try {
+            validate(['values' => [0 => 1, 2 => 2, 3 => 3]], $all);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'values.2' => ['Must be a sequential list (keys 0, 1, 2, ...)'],
+                'values.3' => ['Must be a sequential list (keys 0, 1, 2, ...)'],
+            ]);
+        }
+
+        $first = new
+            #[ModelConfigs(stopAtFirstError: true)]
+            class extends BaseModel {
+                #[Sequence(of: Type::int)]
+                public array $values;
+            };
+
+        try {
+            validate(['values' => [0 => 1, 2 => 2, 3 => 3]], $first);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'values.2' => ['Must be a sequential list (keys 0, 1, 2, ...)'],
+            ]);
+        }
+    });
+});
+
 describe('Sequence $uniqueValues', function () {
     it('defaults to false', function () {
         expect((new Sequence(Type::int))->uniqueValues)->toBeFalse();
@@ -313,6 +399,8 @@ describe('Sequence $uniqueValues', function () {
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['values' => ['Must contain only unique values']]);
         }
+
+        expect(validate(['values' => ['1', 2]], $loose)->values)->toBe([1, 2]);
     });
 
     it('keeps duplicates allowed without the flag', function () {

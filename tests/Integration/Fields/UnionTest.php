@@ -12,6 +12,7 @@ use Attributes\Strictify\Fields\Intersection;
 use Attributes\Strictify\Fields\Sequence;
 use Attributes\Strictify\Fields\Union;
 use Attributes\Strictify\ModelConfigs;
+use Attributes\Strictify\Tests\Models\CountableClass;
 use Attributes\Strictify\Tests\Models\Enums\EnumStrTwoValues;
 use Attributes\Strictify\Tests\Models\Interfaces\CountableInterface;
 use Attributes\Strictify\Tests\Models\Interfaces\IterableInterface;
@@ -73,6 +74,12 @@ describe('Union constructor argument validation', function () {
         ValueError::class,
         'Union::__construct(): Argument #2 must be a valid class, interface or enum, "DoesNotExist" given',
     );
+});
+
+describe('Union arm rendering', function () {
+    it('renders an empty arm list as mixed', function () {
+        expect((new Union)->armsExpected())->toBe('mixed');
+    });
 });
 
 describe('Union attribute array data validation', function () {
@@ -464,6 +471,26 @@ describe('array attribute placement rules', function () {
             expect(false)->toBeTrue();
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe(['values' => ['Must be array']]);
+        }
+    });
+});
+
+describe('native class union type hints', function () {
+    it('validates a class union hint against both arms', function () {
+        $model = new class extends BaseModel {
+            public CountableInterface|IterableInterface $v;
+        };
+
+        expect(validate(['v' => new IterableCountableClass], $model)->v)
+            ->toBeInstanceOf(IterableCountableClass::class);
+        expect(validate(['v' => new CountableClass], $model)->v)
+            ->toBeInstanceOf(CountableClass::class);
+
+        try {
+            validate(['v' => new stdClass], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toHaveKey('v');
         }
     });
 });
