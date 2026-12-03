@@ -454,6 +454,11 @@ describe('Sequence enum element coercion', function () {
             public array $items;
         };
 
-        validate(['items' => ['three']], $model);
-    })->throws(ValidationException::class);
+        try {
+            validate(['items' => ['three']], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['items.0' => ['Must be '.EnumStrTwoValues::class]]);
+        }
+    });
 });
