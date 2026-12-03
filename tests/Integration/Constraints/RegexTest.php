@@ -103,6 +103,9 @@ describe('Regex::patternError', function () {
         '/^a+$/i',
         '~foo~imsx',
         '{a}',
+        '{a{b}c}',
+        '<a>',
+        '(a)',
         '#[0-9]+#u',
     ]);
 

@@ -24,6 +24,7 @@ describe('Email constraint', function () {
     })->with([
         'andre@example.com',
         'a.b+tag@sub.domain.co',
+        'a@b.co',         // minimal local part and domain, two-letter TLD
     ]);
 
     it('reports an error for invalid values', function (mixed $value) {
@@ -40,6 +41,7 @@ describe('Email constraint', function () {
         }
     })->with([
         'a@b.c',          // one-letter TLD
+        'a@b',            // no dot: no TLD at all
         'a@b..com',       // empty label
         'a b@example.com',// whitespace in the local part
         'plainaddress',   // no @

@@ -169,6 +169,14 @@ class CallFunctionGreeter
     }
 }
 
+class CallFunctionInvokable
+{
+    public function __invoke(string $name): string
+    {
+        return 'yo '.$name;
+    }
+}
+
 function call_function_takes_two_models(CallFunctionUser $user, CallFunctionAliasUser $aliasUser): string
 {
     return $user->name.'/'.$aliasUser->name;
@@ -401,6 +409,10 @@ describe('call function callable variants', function () {
 
     it('accepts a first-class callable', function () {
         expect(call(str_repeat(...), [], ['x', 3]))->toBe('xxx');
+    });
+
+    it('accepts an invokable object', function () {
+        expect(call(new CallFunctionInvokable, [], ['bob']))->toBe('yo bob');
     });
 
     it('throws a TypeError for an unknown function name', function () {
