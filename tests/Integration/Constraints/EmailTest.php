@@ -25,6 +25,8 @@ describe('Email constraint', function () {
         'andre@example.com',
         'a.b+tag@sub.domain.co',
         'a@b.co',         // minimal local part and domain, two-letter TLD
+        'a@mail.example.com', // subdomains are valid without a declared $domain
+        'a@b.xn--p1ai',   // punycode TLD
     ]);
 
     it('reports an error for invalid values', function (mixed $value) {

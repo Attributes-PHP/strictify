@@ -94,7 +94,8 @@ describe('Value::typeName', function () {
         expect(Value::typeName($value))->toBe($expected);
     })->with([
         [null, 'null'],
-        [true, 'bool'],
+        [true, 'true'],
+        [false, 'false'],
         [1, 'int'],
         [1.5, 'float'],
         ['x', 'string'],

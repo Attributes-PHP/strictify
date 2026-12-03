@@ -21,6 +21,8 @@ describe('Iban constraint', function () {
         expect($result->value)->toBe($value);
     })->with([
         'DE89370400440532013000',
+        'de89370400440532013000', // case-insensitive
+        'De89370400440532013000',
         'GB29NWBK60161331926819',
     ]);
 
@@ -38,6 +40,7 @@ describe('Iban constraint', function () {
         }
     })->with([
         'DE89370400440532013001',
+        'de89370400440532013001',
         'XX00123',
         'DE89 3704',
         42,

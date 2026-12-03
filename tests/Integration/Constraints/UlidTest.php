@@ -45,6 +45,8 @@ describe('Ulid constraint', function () {
         '01ARZ3NDEKTSV4RRFFQ69G5FAL', // contains L
         '01ARZ3NDEKTSV4RRFFQ69G5FAO', // contains O
         '01ARZ3NDEKTSV4RRFFQ69G5FAU', // contains U
+        '81ARZ3NDEKTSV4RRFFQ69G5FAV', // first character overflows 128 bits
+        'ZZZZZZZZZZZZZZZZZZZZZZZZZZ', // all-Z overflows 128 bits
         'not-a-ulid',
         '',
     ]);

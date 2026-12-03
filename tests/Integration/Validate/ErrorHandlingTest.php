@@ -74,14 +74,6 @@ class ThreeLevelNestedModel extends BaseModel
 }
 
 describe('validate function error handling', function () {
-    it('throws ValidationException for missing required fields', function () {
-        $model = new class extends BaseModel {
-            public string $name;
-        };
-
-        validate([], $model);
-    })->throws(ValidationException::class);
-
     it('throws ValidationException with error details', function () {
         $model = new class extends BaseModel {
             public string $name;
