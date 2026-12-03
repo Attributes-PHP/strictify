@@ -6,12 +6,17 @@ namespace Attributes\Strictify\Tests\Integration\Validate\TypeHint;
 
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Exceptions\ValidationException;
+use Attributes\Strictify\Fields\Sequence;
+use Attributes\Strictify\Fields\Union;
 use Attributes\Strictify\ModelConfigs;
 use Attributes\Strictify\Tests\Models\Enums\EnumBasicTwoValues;
 use Attributes\Strictify\Tests\Models\Enums\EnumIntTwoValues;
+use Attributes\Strictify\Tests\Models\Enums\EnumStrOneValue;
 use Attributes\Strictify\Tests\Models\Enums\EnumStrTwoValues;
+use Attributes\Strictify\Type;
 use DateTime;
 use DateTimeInterface;
+use stdClass;
 
 use function Attributes\Strictify\validate;
 
@@ -260,5 +265,163 @@ describe('type-hint validation (strict mode)', function () {
 
             validate(['value' => 1], $model);
         })->throws(ValidationException::class);
+
+        it('rejects an unknown pure-enum case name with the case list', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumBasicTwoValues $value;
+                };
+
+            try {
+                validate(['value' => 'one'], $model); // case names are case-sensitive
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => ["Must be 'One' or 'Two'"]]);
+            }
+        });
+
+        it('renders the case list when a string-backed enum value is rejected', function (mixed $value) {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumStrTwoValues $value;
+                };
+
+            try {
+                validate(['value' => $value], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => ["Must be 'one' or 'two'"]]);
+            }
+        })->with([
+            'unknown backing value' => ['three'],
+            'wrong backing type' => [1],
+        ]);
+
+        it('rejects a string for an int-backed enum', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumIntTwoValues $value;
+                };
+
+            try {
+                validate(['value' => '1'], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => ['Must be 1 or 2']]);
+            }
+        });
+
+        it('accepts null for a nullable enum property', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public ?EnumStrTwoValues $value;
+                };
+
+            expect(validate(['value' => null], $model)->value)->toBeNull();
+        });
+
+        it('handles unions of multiple enums', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumStrOneValue|EnumStrTwoValues $value;
+                };
+
+            expect(validate(['value' => 'two'], $model)->value)->toBe(EnumStrTwoValues::Two);
+
+            try {
+                validate(['value' => 'nope'], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => ["Must be 'one', 'one' or 'two'"]]);
+            }
+        });
+
+        it('coerces backing values of enum elements inside a Sequence', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    #[Sequence(of: EnumStrTwoValues::class)]
+                    public array $items;
+                };
+
+            expect(validate(['items' => ['one', 'two', EnumStrTwoValues::One]], $model)->items)
+                ->toBe([EnumStrTwoValues::One, EnumStrTwoValues::Two, EnumStrTwoValues::One]);
+
+            try {
+                validate(['items' => ['three']], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['items.0' => ['Must be '.EnumStrTwoValues::class]]);
+            }
+        });
+
+        it('coerces enum arms of a Sequence of union', function () {
+            $model = new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    #[Sequence(of: new Union(Type::int, EnumStrTwoValues::class))]
+                    public array $items;
+                };
+
+            expect(validate(['items' => [3, 'one']], $model)->items)
+                ->toBe([3, EnumStrTwoValues::One]);
+        });
+    });
+
+    describe('type error message rendering', function () {
+        it('renders basic, nullable, class and enum hints', function (BaseModel $model, mixed $value, string $expected) {
+            try {
+                validate(['value' => $value], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => [$expected]]);
+            }
+        })->with([
+            'int' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public int $value;
+                }, 'x', 'Must be integer'],
+            'nullable int' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public ?int $value;
+                }, [], 'Must be integer or null'],
+            'string or int' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public string|int $value;
+                }, [], 'Must be integer or string'],
+            'three basic types' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public string|int|bool $value;
+                }, [], 'Must be boolean, integer or string'],
+            'class type' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public stdClass $value;
+                }, [], 'Must be stdClass'],
+            'string-backed enum alone' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumStrTwoValues $value;
+                }, 'x', "Must be 'one' or 'two'"],
+            'enum and class' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public EnumBasicTwoValues|stdClass $value;
+                }, 'x', "Must be 'One', 'Two' or stdClass"],
+            'int or string-backed enum' => [new
+                #[ModelConfigs(strict: true)]
+                class extends BaseModel {
+                    public int|EnumStrTwoValues $value;
+                }, [], "Must be integer, 'one' or 'two'"],
+        ]);
     });
 });

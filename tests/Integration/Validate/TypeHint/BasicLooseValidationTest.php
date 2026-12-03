@@ -6,6 +6,8 @@ namespace Attributes\Strictify\Tests\Integration\Validate\TypeHint;
 
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Exceptions\ValidationException;
+use Attributes\Strictify\Internal\Coercion;
+use Attributes\Strictify\Internal\Masks;
 use Attributes\Strictify\ModelConfigs;
 use Attributes\Strictify\Tests\Models\Enums\EnumBasicTwoValues;
 use Attributes\Strictify\Tests\Models\Enums\EnumIntTwoValues;
@@ -148,6 +150,154 @@ describe('type-hint validation (loose mode)', function () {
             validate(['value' => $value], $model);
         })->with('invalid object loose')
             ->throws(ValidationException::class);
+    });
+
+    describe('loose coercion values', function () {
+        it('coerces numeric strings, integral floats and bools to the exact int value', function (mixed $value, int $expected) {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public int $value;
+                };
+
+            expect(validate(['value' => $value], $model)->value)->toBe($expected);
+        })->with([
+            ['42', 42],
+            ['-7', -7],
+            [42.0, 42],
+            [true, 1],
+        ]);
+
+        it('coerces ints and numeric strings to the exact float value', function (mixed $value, float $expected) {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public float $value;
+                };
+
+            expect(validate(['value' => $value], $model)->value)->toBe($expected);
+        })->with([
+            [1, 1.0],
+            ['1.5', 1.5],
+            [2.5, 2.5],
+            ['2', 2.0],
+            [2.0, 2.0],
+        ]);
+
+        it('coerces scalars to the exact string value', function (mixed $value, string $expected) {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public string $value;
+                };
+
+            expect(validate(['value' => $value], $model)->value)->toBe($expected);
+        })->with([
+            [42, '42'],
+            [1.5, '1.5'],
+            [true, '1'],
+            [false, ''],
+            ['2.5', '2.5'],
+        ]);
+
+        it('coerces the engine boolean spellings to the exact bool value', function (mixed $value, bool $expected) {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public bool $value;
+                };
+
+            expect(validate(['value' => $value], $model)->value)->toBe($expected);
+        })->with([
+            'true' => ['true', true],
+            'TRUE' => ['TRUE', true],
+            'yes' => ['yes', true],
+            'on' => ['on', true],
+            'ON' => ['ON', true],
+            '1' => ['1', true],
+            't' => ['t', true],
+            'T' => ['T', true],
+            'y' => ['y', true],
+            'int one' => [1, true],
+            'float one' => [1.0, true],
+            'false' => ['false', false],
+            'no' => ['no', false],
+            'off' => ['off', false],
+            'OFF' => ['OFF', false],
+            '0' => ['0', false],
+            'f' => ['f', false],
+            'n' => ['n', false],
+            'int zero' => [0, false],
+            'float zero' => [0.0, false],
+        ]);
+
+        it('rejects a non-numeric string for an int hint', function () {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public int $value;
+                };
+
+            try {
+                validate(['value' => 'abc'], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => ['Must be integer']]);
+            }
+        });
+
+        it('rejects values that cannot coerce to bool', function (mixed $value) {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public bool $value;
+                };
+
+            try {
+                validate(['value' => $value], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => ['Must be boolean']]);
+            }
+        })->with([
+            'maybe' => ['maybe'],
+            'two string' => ['2'],
+            'two int' => [2],
+            'two point five' => [2.5],
+        ]);
+
+        it('coerces an integral float to int within the engine int range only', function () {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public int $value;
+                };
+
+            expect(validate(['value' => 2.0], $model)->value)->toBe(2);
+
+            try {
+                validate(['value' => 9.223372036854776E+18], $model);
+                expect(false)->toBeTrue();
+            } catch (ValidationException $e) {
+                expect($e->getErrors())->toBe(['value' => ['Must be integer']]);
+            }
+
+            $negative = validate(['value' => -9.223372036854775E+18], $model)->value;
+            expect($negative)->toBeInt()->toBeLessThan(0);
+        });
+
+        it('rejects floats outside the engine int range', function (float $value) {
+            expect(Coercion::verifyScalar($value, Masks::INT, false))->toBeNull();
+        })->with([
+            [9.223372036854776E+18],   // 2^63, out of range
+            [-9.5E+18],
+            [INF],
+            [NAN],
+        ]);
+
+        it('accepts the largest in-range float as int', function () {
+            expect(Coercion::verifyScalar(9.0E+18, Masks::INT, false))->toBe(9000000000000000000);
+        });
     });
 
     describe('DateTime types', function () {
