@@ -133,7 +133,10 @@ describe('ModelConfigs extra option', function () {
             ->and($result->junk)
             ->toBe(1)
             ->and(property_exists($result, '5'))
-            ->toBeFalse();
+            ->toBeFalse()
+            // a dynamic property keeps its own name: it has no alias to resolve
+            ->and($result->toDict(useAlias: true))
+            ->toBe(['first_name' => 'John', 'junk' => 1]);
     });
 
     it('exposes the resolved extra to hooks via getExtra()', function () {

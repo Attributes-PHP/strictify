@@ -1,5 +1,26 @@
 # Release notes
 
+## Unreleased
+
+### `toDict()` json and php modes
+
+`json` mode now emits a structure that `json_encode()` accepts as-is, while `php` mode keeps the values that carry a type:
+
+```php
+$model->toDict();
+// ['color' => 'Red', 'at' => '1994-01-01T10:00:00+01:00']
+
+$model->toDict(mode: 'php');
+// ['color' => Color::Red, 'at' => DateTimeImmutable('1994-01-01T09:00:00+00:00')]
+```
+
+- A `DateTimeImmutable` takes the property's `#[DateTime]` timezone like a `DateTime` does, and the dates of a list use the property's format and timezone. Neither is mutated: the conversion goes through an immutable copy.
+- `JsonSerializable` values are asked for their own form and the result is recursed, so a model or a date inside it is serialized too; `Stringable` values become their string; any other object is recursed through its public properties. `php` mode keeps all three untouched.
+- Dynamic properties stored by `#[ModelConfigs(extra: 'allow')]` are included under their own name: they carry no `#[Alias]`, never go through the alias generator and can never be `#[Sensitive]`.
+- `NAN`, `INF`, resources and closures raise `ValueError` in `json` mode instead of returning a dict `json_encode()` refuses; `php` mode copies them.
+- A cyclic object graph stops with `MaxDepthException` — the same 512-level guard `validate()` uses, in both modes — instead of exhausting the stack.
+- An enum without a backing type keeps its case name as its json form, since PHP has no default there (`json_encode()` returns `false` for it).
+
 ## 1.0.0 — 2026-11-27
 
 Strictify 1.0.0 is the first stable release, and it is a different library from the 0.9 line. The pre-1.0 `attributes-php/validation` engine — respect/validation rules, `attributes-php/options`, `Context`, a configurable `Validator` chain — is gone. What ships now is a pure-PHP port of the [Strictify Extension](https://github.com/Attributes-PHP/strictify-ext) API: two functions, one base class, attributes on your properties, and the type hints you already wrote as the schema.

@@ -71,6 +71,15 @@ function myFunction(User $user) {
 call("myFunction", $rawData);
 ```
 
+### Need a dict?
+
+```php
+<?php
+
+$user->toDict();            // json-ready: dates -> formatted string, enums -> backing value or case name
+$user->toDict(mode: 'php'); // keeps DateTime and enum instances as they are
+```
+
 ## Installation
 
 ```bash
