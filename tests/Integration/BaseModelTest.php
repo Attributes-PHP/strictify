@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Attributes\Strictify\Tests\Integration;
 
 use Attributes\Strictify\BaseModel;
+use Attributes\Strictify\Exceptions\MaxDepthException;
 use Attributes\Strictify\Exceptions\ValidationException;
 use Attributes\Strictify\Fields\Alias;
 use Attributes\Strictify\Fields\Constraints\DateTime;
@@ -297,6 +298,30 @@ it('toDict does not mutate the original DateTime when applying constraint timezo
     expect($model->ts->getTimezone()->getName())->toBe('+00:00');
 });
 
+it('toDict applies the constraint timezone to an immutable DateTime', function () {
+    $model = new class extends BaseModel {
+        #[DateTime(timezone: 'Europe/Madrid')]
+        public ?\DateTimeImmutable $ts = null;
+    };
+
+    // 1994-01-01 09:00 UTC = 1994-01-01 10:00 Europe/Madrid (UTC+1)
+    $model->ts = new \DateTimeImmutable('1994-01-01T09:00:00+00:00');
+
+    expect($model->toDict())->toBe(['ts' => '1994-01-01T10:00:00+01:00']);
+    expect($model->ts->getTimezone()->getName())->toBe('+00:00');
+});
+
+it('toDict applies the constraint format to the dates of a list', function () {
+    $model = new class extends BaseModel {
+        #[DateTime('Y-m-d')]
+        public array $dates = [];
+    };
+
+    $model->dates = [new \DateTime('1994-01-01 09:00:00'), new \DateTime('2024-02-29 10:00:00')];
+
+    expect($model->toDict())->toBe(['dates' => ['1994-01-01', '2024-02-29']]);
+});
+
 it('DateTime format constraint enforces exact format on DateTime-typed property', function () {
     $model = new class extends BaseModel {
         #[DateTime(format: 'Y-m-d')]
@@ -422,6 +447,119 @@ describe('toDict mode argument', function () {
             'user_name' => 'John',
             'level' => EnumStrTwoValues::Two,
         ]);
+    });
+
+    it('json mode uses the JsonSerializable form and recurses into it', function () {
+        $inner = new class extends BaseModel {
+            #[Alias('user_name')]
+            public string $name;
+            public EnumStrTwoValues $level;
+        };
+        $inner->name = 'John';
+        $inner->level = EnumStrTwoValues::Two;
+
+        $model = new class extends BaseModel {
+            public mixed $payload;
+        };
+        $model->payload = new class($inner) implements \JsonSerializable {
+            public function __construct(private readonly BaseModel $inner) {}
+
+            public function jsonSerialize(): mixed
+            {
+                return [
+                    'model' => $this->inner,
+                    'when' => new \DateTime('1994-01-01T09:00:00+00:00'),
+                    'level' => EnumStrTwoValues::One,
+                ];
+            }
+        };
+
+        expect($model->toDict())->toBe(['payload' => [
+            'model' => ['name' => 'John', 'level' => 'two'],
+            'when' => '1994-01-01T09:00:00+00:00',
+            'level' => 'one',
+        ]]);
+        expect($model->toDict(mode: 'php')['payload'])->toBe($model->payload);
+    });
+
+    it('json mode recurses plain objects through their public properties', function () {
+        $model = new class extends BaseModel {
+            public mixed $data;
+        };
+
+        $inner = new \stdClass;
+        $inner->label = 'x';
+
+        $model->data = new \stdClass;
+        $model->data->inner = $inner;
+        $model->data->level = EnumStrTwoValues::One;
+
+        expect($model->toDict())->toBe(['data' => ['inner' => ['label' => 'x'], 'level' => 'one']]);
+        expect($model->toDict(mode: 'php')['data'])->toBe($model->data);
+    });
+
+    it('json mode renders Stringable values as their string', function () {
+        $model = new class extends BaseModel {
+            public mixed $value;
+        };
+
+        $model->value = new class {
+            public function __toString(): string
+            {
+                return 'rendered';
+            }
+        };
+
+        expect($model->toDict())->toBe(['value' => 'rendered']);
+        expect($model->toDict(mode: 'php')['value'])->toBe($model->value);
+    });
+
+    it('rejects the values json_encode cannot represent in json mode', function (mixed $value, string $reason) {
+        $model = new class extends BaseModel {
+            public mixed $value;
+        };
+        $model->value = $value;
+
+        expect(fn () => $model->toDict())->toThrow(ValueError::class, $reason);
+    })->with([
+        'nan' => [NAN, 'NAN is not representable'],
+        'inf' => [INF, 'INF is not representable'],
+        'negative inf' => [-INF, '-INF is not representable'],
+        'resource' => [fopen('php://memory', 'r'), 'a resource is not representable'],
+        'closure' => [static fn (): int => 1, 'a closure is not representable'],
+    ]);
+
+    it('keeps NAN, resources and closures as-is in php mode', function () {
+        $model = new class extends BaseModel {
+            public mixed $nan;
+            public mixed $resource;
+            public mixed $closure;
+        };
+
+        $resource = fopen('php://memory', 'r');
+        $closure = static fn (): int => 1;
+
+        $model->nan = NAN;
+        $model->resource = $resource;
+        $model->closure = $closure;
+
+        $dict = $model->toDict(mode: 'php');
+
+        expect(is_nan($dict['nan']))->toBeTrue()
+            ->and($dict['resource'])->toBe($resource)
+            ->and($dict['closure'])->toBe($closure);
+
+        fclose($resource);
+    });
+
+    it('throws MaxDepthException when the graph contains a cycle', function () {
+        $model = new class extends BaseModel {
+            public mixed $child = null;
+        };
+
+        $model->child = $model;
+
+        expect(fn () => $model->toDict())->toThrow(MaxDepthException::class, 'Maximum serialization nesting depth');
     });
 
     it('rejects an unknown mode', function () {
