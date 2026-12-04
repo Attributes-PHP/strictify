@@ -24,13 +24,15 @@ final class DepthGuard
     private static int $limit = self::DEFAULT_LIMIT;
 
     /**
-     * Enters one nesting level, throwing past the limit.
+     * Enters one nesting level, throwing past the limit. $context names the
+     * run in the message: validation, serialization.
      */
-    public static function enter(): void
+    public static function enter(string $context = 'validation'): void
     {
         if (self::$depth >= self::$limit) {
             throw new MaxDepthException(sprintf(
-                'Maximum validation nesting depth of %d exceeded: the payload nests models or arrays too deeply.',
+                'Maximum %s nesting depth of %d exceeded: the payload nests models or arrays too deeply.',
+                $context,
                 self::$limit,
             ));
         }

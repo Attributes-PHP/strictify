@@ -115,7 +115,9 @@ describe('ModelConfigs extra option', function () {
         $result = validate(['name' => 'John', 'junk' => 1], $model);
         expect($result->name)->toBe('John')
             ->and($result->junk)
-            ->toBe(1);
+            ->toBe(1)
+            ->and($result->toDict())
+            ->toBe(['name' => 'John', 'junk' => 1]);
     });
 
     it('does not store integer keys or declared property names with extra=allow', function () {
