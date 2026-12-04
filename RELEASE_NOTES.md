@@ -166,17 +166,24 @@ validate(array $rawData, BaseModel $model, int $maxDepth = 512): BaseModel
 call(string|callable $function, array $params, array|ArrayAccess $dependencies = [], int $maxDepth = 512): mixed
 ```
 
-`call()` hydrates every `BaseModel` parameter of the target from `$params` through the same engine, and takes everything else from `$dependencies`, which may be a plain array or any `ArrayAccess` container. It respects `#[\SensitiveParameter]` on the target: a missing one is reported positionally and never appears in a trace.
+`call()` hydrates every `BaseModel` parameter of the target through the same engine and takes everything else from what it is given. It respects `#[\SensitiveParameter]` on the target: a missing one is reported positionally and never appears in a trace.
 
 ```php
 use function Attributes\Strictify\call;
 
 function notify(Signup $user, Mailer $mailer): void { /* ... */ }
 
-call('notify', $payload, ['mailer' => $container->get(Mailer::class)]);
+call('notify', ['user' => $payload], ['mailer' => $container->get(Mailer::class)]);
 ```
 
-Dependencies are matched by parameter name first, then in positional order, so a plain `[$container->get(Mailer::class)]` works too.
+`$params` and `$dependencies` resolve a parameter in this order:
+
+| Parameter | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| a `BaseModel` | `$params['user']` | next positional `$params` entry | `$dependencies['user']` | empty payload |
+| anything else | `$params['name']` | next positional `$params` entry | `$dependencies['name']` | next positional dependency |
+
+So `call($fn, [['name' => 'Andre']])` and `call($fn, ['user' => ['name' => 'Andre']])` both hydrate `$user`, and a model whose raw data comes from `$dependencies` works the same way. Keys no parameter asks for are ignored, and a dependency holding a closure is a factory: `['id' => fn (): int => 20]` injects `20`. Once an optional parameter keeps its default, the parameters after it are passed by name, so `['a', 'c' => 'C']` for `fn (string $a, string $b = 'd', string $c = 'e')` yields `'AdC'`.
 
 ### Type hints are the schema
 

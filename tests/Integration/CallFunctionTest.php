@@ -146,6 +146,11 @@ function call_function_takes_optional(string $first, string $second = 'default')
     return $first.$second;
 }
 
+function call_function_takes_optional_id(CallFunctionUser $user, int $id = 0): string
+{
+    return $id > 0 ? $user->name.'#'.$id : $user->name;
+}
+
 function call_function_takes_variadic(string ...$values): array
 {
     return $values;
@@ -193,22 +198,36 @@ function call_function_throws(): string
 }
 
 describe('call function model hydration', function () {
-    it('hydrates a model parameter from the params array', function () {
+    it('hydrates a model parameter from a positional params entry', function () {
         $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_model', [
-            'name' => 'Andre',
-            'age' => 30,
+            ['name' => 'Andre', 'age' => 30],
         ]);
         expect($result)->toBe('Andre');
     });
 
+    it('hydrates a model parameter from a params entry named after it', function () {
+        $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_model', [
+            'user' => ['name' => 'Andre', 'age' => 30],
+        ]);
+        expect($result)->toBe('Andre');
+    });
+
+    it('accepts an already built model instance', function () {
+        $user = new CallFunctionUser;
+        $user->name = 'Andre';
+        $user->age = 30;
+
+        expect(call(fn (CallFunctionUser $user): string => $user->name, ['user' => $user]))->toBe('Andre');
+    });
+
     it('accepts a closure as the callable', function () {
-        $result = call(fn (CallFunctionUser $user): string => $user->name, ['name' => 'Andre', 'age' => 30]);
+        $result = call(fn (CallFunctionUser $user): string => $user->name, ['user' => ['name' => 'Andre', 'age' => 30]]);
         expect($result)->toBe('Andre');
     });
 
     it('returns the callable return value', function () {
         $rawData = ['name' => 'Andre', 'age' => 30];
-        expect(call('Attributes\Strictify\Tests\Integration\call_function_returns_model', $rawData))
+        expect(call('Attributes\Strictify\Tests\Integration\call_function_returns_model', ['user' => $rawData]))
             ->toEqual(validate(
                 $rawData,
                 new CallFunctionUser,
@@ -216,17 +235,17 @@ describe('call function model hydration', function () {
     });
 
     it('coerces scalars in loose mode like validate', function () {
-        $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_loose_user', ['age' => '30']);
+        $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_loose_user', ['user' => ['age' => '30']]);
         expect($result)->toBe(30);
     });
 
     it('is strict by default like validate', function () {
-        call('Attributes\Strictify\Tests\Integration\call_function_takes_strict_user', ['age' => '30']);
+        call('Attributes\Strictify\Tests\Integration\call_function_takes_strict_user', ['user' => ['age' => '30']]);
     })->throws(ValidationException::class);
 
     it('reports field errors through ValidationException like validate', function () {
         try {
-            call('Attributes\Strictify\Tests\Integration\call_function_takes_strict_user', ['age' => '30']);
+            call('Attributes\Strictify\Tests\Integration\call_function_takes_strict_user', ['user' => ['age' => '30']]);
             expect(false)->toBeTrue();
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe([
@@ -237,17 +256,21 @@ describe('call function model hydration', function () {
 
     it('resolves the Alias attribute like validate', function () {
         $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_alias_user', [
-            'user_name' => 'Andre',
+            'user' => ['user_name' => 'Andre'],
         ]);
         expect($result)->toBe('Andre');
     });
 
     it('validates array type hints like validate', function () {
-        $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_tags_user', ['tags' => ['a', 'b']]);
+        $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_tags_user', [
+            'user' => ['tags' => ['a', 'b']],
+        ]);
         expect($result)->toBe(['a', 'b']);
 
         try {
-            call('Attributes\Strictify\Tests\Integration\call_function_takes_tags_user', ['tags' => ['a', 1]]);
+            call('Attributes\Strictify\Tests\Integration\call_function_takes_tags_user', [
+                'user' => ['tags' => ['a', 1]],
+            ]);
             expect(false)->toBeTrue();
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe([
@@ -257,8 +280,19 @@ describe('call function model hydration', function () {
     });
 
     it('runs the model hooks like validate', function () {
-        $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_hooks_user', ['name' => 'ignored']);
+        $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_hooks_user', ['user' => ['name' => 'ignored']]);
         expect($result)->toBe('hooked-validated');
+    });
+
+    it('reports a positional params entry that is neither an array nor a model', function () {
+        try {
+            call('Attributes\Strictify\Tests\Integration\call_function_takes_model', [30, ['name' => 'Andre', 'age' => 30]]);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'user' => ['Must be Attributes\Strictify\Tests\Integration\CallFunctionUser'],
+            ]);
+        }
     });
 });
 
@@ -295,7 +329,7 @@ describe('call function dependencies', function () {
 
         $result = call(
             'Attributes\Strictify\Tests\Integration\call_function_takes_model_and_dependency',
-            ['name' => 'Andre', 'age' => 30],
+            ['user' => ['name' => 'Andre', 'age' => 30]],
             [
                 'service' => $service,
             ],
@@ -324,14 +358,14 @@ describe('call function dependencies', function () {
         expect($result)->toBe(['a', 'b', 'c']);
     });
 
-    it('stops consuming positional dependencies at the first unfilled optional parameter', function () {
+    it('honours a named dependency after an unfilled optional parameter', function () {
         $fn = function (string $a, string $b = 'd', string $c = 'e'): string {
             return $a.$b.$c;
         };
 
-        // 'c' would match by name, but the run stops at $b: no positional
-        // dependency is left and $b is optional
-        expect(call($fn, [], ['A', 'c' => 'C']))->toBe('Ade');
+        // No positional dependency is left for $b, so it keeps its default
+        // and $c is passed by name
+        expect(call($fn, [], ['A', 'c' => 'C']))->toBe('AdC');
     });
 
     it('treats a union-typed parameter as a dependency, not a model', function () {
@@ -341,6 +375,60 @@ describe('call function dependencies', function () {
 
         expect(call($fn, [], ['v']))->toBe('str');
         expect(call($fn, [], [7]))->toBe('int');
+    });
+});
+
+describe('call function params and dependency resolution', function () {
+    it('mixes a named params entry with a positional one', function () {
+        $result = call(
+            'Attributes\Strictify\Tests\Integration\call_function_takes_optional_id',
+            ['user' => ['name' => 'Andre', 'age' => 30], 1 => 30],
+            ['unused' => true],
+        );
+        expect($result)->toBe('Andre#30');
+    });
+
+    it('takes the raw data of a model from a named dependency', function () {
+        $result = call(
+            'Attributes\Strictify\Tests\Integration\call_function_takes_optional_id',
+            [],
+            ['unused' => true, 'user' => ['name' => 'Andre', 'age' => 30]],
+        );
+        expect($result)->toBe('Andre');
+    });
+
+    it('calls a closure dependency and injects the result', function () {
+        $result = call(
+            'Attributes\Strictify\Tests\Integration\call_function_takes_optional_id',
+            [['name' => 'Andre', 'age' => 30]],
+            ['id' => static fn (): int => 20],
+        );
+        expect($result)->toBe('Andre#20');
+    });
+
+    it('injects a non-closure dependency value as it is', function () {
+        $result = call(
+            'Attributes\Strictify\Tests\Integration\call_function_takes_optional_id',
+            [['name' => 'Andre', 'age' => 30]],
+            ['id' => 7],
+        );
+        expect($result)->toBe('Andre#7');
+    });
+
+    it('reports the model fields when a model parameter has no source', function () {
+        try {
+            call(
+                'Attributes\Strictify\Tests\Integration\call_function_takes_optional_id',
+                [],
+                ['id' => 20],
+            );
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'age' => ['Field is required'],
+                'name' => ['Field is required'],
+            ]);
+        }
     });
 });
 
@@ -416,13 +504,13 @@ describe('call function callable variants', function () {
     it('accepts a static method string', function () {
         $result = call(
             'Attributes\\Strictify\\Tests\\Integration\\CallFunctionGreeter::hello',
-            ['name' => 'Andre', 'age' => 30],
+            ['user' => ['name' => 'Andre', 'age' => 30]],
         );
         expect($result)->toBe('static:Andre');
     });
 
     it('accepts an array callable', function () {
-        $result = call([new CallFunctionGreeter, 'hi'], ['name' => 'Andre', 'age' => 30]);
+        $result = call([new CallFunctionGreeter, 'hi'], ['user' => ['name' => 'Andre', 'age' => 30]]);
         expect($result)->toBe('method:Andre');
     });
 
@@ -440,10 +528,13 @@ describe('call function callable variants', function () {
 });
 
 describe('call function argument building', function () {
-    it('hydrates multiple model parameters from the same params array', function () {
+    it('hydrates each model parameter from its own params entry', function () {
         $result = call(
             'Attributes\\Strictify\\Tests\\Integration\\call_function_takes_two_models',
-            ['name' => 'Andre', 'age' => 30, 'user_name' => 'Gil'],
+            [
+                'user' => ['name' => 'Andre', 'age' => 30],
+                'aliasUser' => ['user_name' => 'Gil'],
+            ],
         );
         expect($result)->toBe('Andre/Gil');
     });
@@ -454,7 +545,7 @@ describe('call function argument building', function () {
 
         $result = call(
             'Attributes\\Strictify\\Tests\\Integration\\call_function_dependency_then_model',
-            ['name' => 'Andre', 'age' => 30],
+            ['user' => ['name' => 'Andre', 'age' => 30]],
             ['service' => $service],
         );
         expect($result)->toBe('svc>Andre');

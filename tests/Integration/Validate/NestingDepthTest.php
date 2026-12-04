@@ -131,15 +131,15 @@ describe('validation nesting depth parameter', function () {
     })->with([0, -1]);
 
     it('applies the same limit to the arguments call() validates', function () {
-        // call() hydrates every BaseModel parameter from $params, so the
-        // payload is the raw data of the DepthNode argument
-        expect(call(depth_target(...), depth_payload(4), maxDepth: 10))->toBe('n3')
-            ->and(fn () => call(depth_target(...), depth_payload(10), maxDepth: 10))
+        // the payload is the raw data of the DepthNode argument, keyed by
+        // the parameter name
+        expect(call(depth_target(...), ['node' => depth_payload(4)], maxDepth: 10))->toBe('n3')
+            ->and(fn () => call(depth_target(...), ['node' => depth_payload(10)], maxDepth: 10))
             ->toThrow(MaxDepthException::class, 'Maximum validation nesting depth of 10 exceeded');
     });
 
     it('rejects a depth below one for call() too', function () {
-        expect(fn () => call(depth_target(...), depth_payload(1), maxDepth: 0))->toThrow(
+        expect(fn () => call(depth_target(...), ['node' => depth_payload(1)], maxDepth: 0))->toThrow(
             ValueError::class,
             'must be greater than 0',
         );
@@ -164,6 +164,6 @@ describe('MaxDepthException', function () {
     });
 
     it('propagates out of call() as the same class', function () {
-        expect(fn () => call(depth_target(...), depth_payload(10), maxDepth: 4))->toThrow(MaxDepthException::class);
+        expect(fn () => call(depth_target(...), ['node' => depth_payload(10)], maxDepth: 4))->toThrow(MaxDepthException::class);
     });
 });
