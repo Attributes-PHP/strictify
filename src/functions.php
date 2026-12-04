@@ -29,14 +29,22 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
 }
 
 /**
- * Calls a function or callable with validated models: BaseModel parameters
- * hydrate from the raw data array through the same engine validate() uses,
- * and every other parameter is injected from a dependencies array or
- * ArrayAccess container.
+ * Calls a function or callable with validated models.
+ *
+ * $params holds the arguments in either shape: an entry named after a
+ * parameter, or positional entries consumed in order. A BaseModel parameter
+ * hydrates from the params entry named after it, from the next positional
+ * params entry, or from a dependency named after it, through the same engine
+ * validate() uses. Every other parameter takes a params entry named after
+ * it, the next positional params entry, a dependency named after it, or the
+ * next positional dependency. $dependencies may be a plain array or any
+ * ArrayAccess container; keys no parameter asks for are ignored, and a
+ * dependency holding a closure is called and its result injected.
  *
  * $maxDepth applies to the validation of the model arguments (default 512).
  *
  * @throws Exceptions\CallException when a required parameter has no value
+ * @throws Exceptions\ValidationException when a model parameter fails validation
  */
 function call(
     string|callable $function,

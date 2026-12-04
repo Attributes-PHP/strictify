@@ -7,6 +7,7 @@ namespace Attributes\Strictify\Internal;
 use ArrayAccess;
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Exceptions\CallException;
+use Attributes\Strictify\Exceptions\ValidationException;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
@@ -15,9 +16,18 @@ use ReflectionNamedType;
 use ReflectionParameter;
 
 /**
- * Calls a callable with validated models: BaseModel parameters hydrate
- * from the raw data array, every other parameter is injected from a
- * dependencies array or ArrayAccess container.
+ * Calls a callable, resolving each parameter from the params array first and
+ * the dependencies source second:
+ *
+ * - a BaseModel parameter hydrates from a params entry named after it, from
+ *   the next positional params entry, or from a dependency named after it;
+ * - any other parameter takes a params entry named after it, the next
+ *   positional params entry, a dependency named after it, or the next
+ *   positional dependency.
+ *
+ * Keys of the dependencies source that no parameter asks for are ignored,
+ * and a closure dependency is a factory: it is called and its result is
+ * injected.
  *
  * @internal
  */
@@ -33,30 +43,43 @@ final class Caller
         $isInternal = $reflection->isInternal();
 
         $arguments = [];
-        $cursor = 0;
-        $parameters = $reflection->getParameters();
-        $requiredCount = self::requiredCount($parameters);
+        $paramsCursor = 0;
+        $dependenciesCursor = 0;
+        $gap = false;
 
-        foreach ($parameters as $parameter) {
+        foreach ($reflection->getParameters() as $parameter) {
+            if ($parameter->isVariadic()) {
+                break;
+            }
+
+            // Internal functions name their parameters inconsistently across
+            // versions, so they are only matched positionally.
+            $name = $isInternal ? null : $parameter->getName();
             $modelClass = $isInternal ? null : self::baseModelClass($parameter);
 
             if ($modelClass !== null) {
-                $model = (new ReflectionClass($modelClass))->newInstanceWithoutConstructor();
-                $arguments[] = Hydrator::hydrate($params, $model);
+                $arguments = self::append(
+                    $arguments,
+                    self::modelArgument($modelClass, $name, $params, $dependencies, $paramsCursor),
+                    $parameter,
+                    $gap,
+                );
 
                 continue;
             }
 
-            $dependency = self::findDependency($dependencies, $isInternal ? null : $parameter->getName(), $cursor);
+            $argument = self::parameterArgument($name, $params, $dependencies, $paramsCursor, $dependenciesCursor);
 
-            if ($dependency !== null) {
-                $arguments[] = $dependency['value'];
+            if ($argument !== null) {
+                $arguments = self::append($arguments, $argument['value'], $parameter, $gap);
 
                 continue;
             }
 
-            if ($parameter->getPosition() >= $requiredCount) {
-                break;
+            if ($parameter->isDefaultValueAvailable()) {
+                $gap = true;
+
+                continue;
             }
 
             // A #[\SensitiveParameter] parameter is reported positionally:
@@ -77,13 +100,175 @@ final class Caller
             ));
         }
 
-        if ($reflection->isVariadic()) {
-            while (($dependency = self::nextPositional($dependencies, $cursor)) !== null) {
-                $arguments[] = $dependency['value'];
+        if ($reflection->isVariadic() && !$gap) {
+            while (($positional = self::nextPositional($params, $paramsCursor)) !== null) {
+                $arguments[] = $positional['value'];
+            }
+
+            while (($positional = self::nextPositional($dependencies, $dependenciesCursor)) !== null) {
+                $arguments[] = self::dependencyValue($positional['value']);
             }
         }
 
         return self::invoke($function, $reflection, $arguments);
+    }
+
+    /**
+     * Appends the argument for a parameter. Past a skipped optional parameter
+     * the value is passed by name, or it would land on the wrong parameter.
+     *
+     * @param  array<int|string, mixed>  $arguments
+     * @return array<int|string, mixed>
+     */
+    private static function append(array $arguments, mixed $value, ReflectionParameter $parameter, bool $gap): array
+    {
+        if ($gap) {
+            $arguments[$parameter->getName()] = $value;
+
+            return $arguments;
+        }
+
+        $arguments[] = $value;
+
+        return $arguments;
+    }
+
+    /**
+     * The model instance for a BaseModel parameter: the params entry named
+     * after it, the next positional params entry, or a dependency named after
+     * it, each used as the raw data. No source at all hydrates an empty
+     * payload, so the missing fields are reported the way validate() does.
+     *
+     * @param  array<string|int, mixed>  $params
+     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     */
+    private static function modelArgument(
+        string $modelClass,
+        ?string $name,
+        array $params,
+        array|ArrayAccess $dependencies,
+        int &$paramsCursor,
+    ): BaseModel {
+        $rawData = self::modelRawData($name, $params, $dependencies, $paramsCursor);
+
+        if ($rawData instanceof $modelClass) {
+            return $rawData;
+        }
+
+        if (!is_array($rawData)) {
+            throw new ValidationException([
+                $name ?? $modelClass => ['Must be ' . $modelClass],
+            ]);
+        }
+
+        return Hydrator::hydrate($rawData, (new ReflectionClass($modelClass))->newInstanceWithoutConstructor());
+    }
+
+    /**
+     * The value for a parameter that is not a model: the params entry named
+     * after it, the next positional params entry, a dependency named after it,
+     * then the next positional dependency.
+     *
+     * @param  array<string|int, mixed>  $params
+     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     */
+    private static function parameterArgument(
+        ?string $name,
+        array $params,
+        array|ArrayAccess $dependencies,
+        int &$paramsCursor,
+        int &$dependenciesCursor,
+    ): ?array {
+        if ($name !== null && array_key_exists($name, $params)) {
+            return ['value' => $params[$name]];
+        }
+
+        $positional = self::nextPositional($params, $paramsCursor);
+
+        if ($positional !== null) {
+            return $positional;
+        }
+
+        if ($name !== null) {
+            $dependency = self::namedDependency($dependencies, $name);
+
+            if ($dependency !== null) {
+                return $dependency;
+            }
+        }
+
+        $positional = self::nextPositional($dependencies, $dependenciesCursor);
+
+        if ($positional !== null) {
+            return ['value' => self::dependencyValue($positional['value'])];
+        }
+
+        return null;
+    }
+
+    /**
+     * The raw data of a model parameter: the params entry named after it, the
+     * next positional params entry, or a dependency named after it. No source
+     * at all is an empty payload, so the missing fields are reported the way
+     * validate() does.
+     *
+     * @param  array<string|int, mixed>  $params
+     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     */
+    private static function modelRawData(
+        ?string $name,
+        array $params,
+        array|ArrayAccess $dependencies,
+        int &$paramsCursor,
+    ): mixed {
+        if ($name !== null && array_key_exists($name, $params)) {
+            return $params[$name];
+        }
+
+        $positional = self::nextPositional($params, $paramsCursor);
+
+        if ($positional !== null) {
+            return $positional['value'];
+        }
+
+        if ($name === null) {
+            return [];
+        }
+
+        $dependency = self::namedDependency($dependencies, $name);
+
+        return $dependency === null ? [] : $dependency['value'];
+    }
+
+    /**
+     * The dependency stored under $name.
+     *
+     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     */
+    private static function namedDependency(array|ArrayAccess $dependencies, string $name): ?array
+    {
+        if (is_array($dependencies)) {
+            if (!array_key_exists($name, $dependencies)) {
+                return null;
+            }
+
+            return ['value' => self::dependencyValue($dependencies[$name])];
+        }
+
+        if (!$dependencies->offsetExists($name)) {
+            return null;
+        }
+
+        return ['value' => self::dependencyValue($dependencies->offsetGet($name))];
+    }
+
+    /**
+     * A dependency holding a closure is a factory: it is called and the result
+     * is injected. Any other value is injected as it is.
+     */
+    private static function dependencyValue(mixed $value): mixed
+    {
+        return $value instanceof \Closure ? $value() : $value;
     }
 
     /**
@@ -120,26 +305,6 @@ final class Caller
     }
 
     /**
-     * The number of required (leading) parameters of the callable.
-     *
-     * @param  array<int, ReflectionParameter>  $parameters
-     */
-    private static function requiredCount(array $parameters): int
-    {
-        $required = 0;
-
-        foreach ($parameters as $parameter) {
-            if ($parameter->isVariadic() || $parameter->isDefaultValueAvailable()) {
-                break;
-            }
-
-            $required++;
-        }
-
-        return $required;
-    }
-
-    /**
      * Whether the parameter carries the #[\SensitiveParameter] attribute
      * (a PHP 8.4+ core attribute; absent on older versions).
      */
@@ -173,43 +338,24 @@ final class Caller
     }
 
     /**
-     * Finds the dependency for a non-model parameter: matched by parameter
-     * name first, then in positional order.
+     * Takes the next unused positional entry of a params or dependencies
+     * source. Named entries are matched against parameter names and skipped
+     * here.
      *
+     * @param  array<string|int, mixed>|ArrayAccess<array-key, mixed>  $source
      * @return array{value: mixed}|null
      */
-    private static function findDependency(array|ArrayAccess $dependencies, ?string $name, int &$cursor): ?array
+    private static function nextPositional(array|ArrayAccess $source, int &$cursor): ?array
     {
-        if ($name !== null) {
-            if (is_array($dependencies) && array_key_exists($name, $dependencies)) {
-                return ['value' => $dependencies[$name]];
-            }
-
-            if ($dependencies instanceof ArrayAccess && $dependencies->offsetExists($name)) {
-                return ['value' => $dependencies->offsetGet($name)];
-            }
-        }
-
-        return self::nextPositional($dependencies, $cursor);
-    }
-
-    /**
-     * Takes the next unused positional entry of the dependencies source.
-     * Named entries are matched against parameter names and skipped here.
-     *
-     * @return array{value: mixed}|null
-     */
-    private static function nextPositional(array|ArrayAccess $dependencies, int &$cursor): ?array
-    {
-        if (is_array($dependencies)) {
-            $count = count($dependencies);
+        if (is_array($source)) {
+            $count = count($source);
 
             while ($cursor < $count) {
                 $current = $cursor;
                 $cursor++;
 
-                if (array_key_exists($current, $dependencies)) {
-                    return ['value' => $dependencies[$current]];
+                if (array_key_exists($current, $source)) {
+                    return ['value' => $source[$current]];
                 }
             }
 
@@ -219,17 +365,17 @@ final class Caller
         $current = $cursor;
         $cursor++;
 
-        if (!$dependencies->offsetExists($current)) {
+        if (!$source->offsetExists($current)) {
             return null;
         }
 
-        return ['value' => $dependencies->offsetGet($current)];
+        return ['value' => $source->offsetGet($current)];
     }
 
     /**
      * Invokes the callable with the built argument list.
      *
-     * @param  array<int, mixed>  $arguments
+     * @param  array<int|string, mixed>  $arguments
      */
     private static function invoke(
         string|callable $function,

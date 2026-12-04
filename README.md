@@ -68,7 +68,7 @@ function myFunction(User $user) {
     var_dump($user->birthday); // object(DateTime) { ["date"] => string(26) "1994-01-01 09:00:00.000000", (...) }
 }
 
-call("myFunction", $rawData);
+call("myFunction", ["user" => $rawData]);
 ```
 
 ### Need a dict?
