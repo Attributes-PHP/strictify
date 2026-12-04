@@ -321,21 +321,27 @@ final class ErrorMessages
 
     /**
      * Renders the expected type string of a property type hint, mirroring
-     * the engine's rendering of unions, classes and enum cases.
+     * the engine's rendering of unions, classes, intersection members and
+     * enum cases.
      */
     public static function expectedForHint(ReflectionType $type): string
     {
-        if ($type instanceof \ReflectionIntersectionType) {
-            return 'mixed';
-        }
-
         $arms = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
 
         $basicMask = 0;
         $named = [];
+        $hasEnum = false;
 
         foreach ($arms as $arm) {
-            if (!$arm instanceof ReflectionNamedType) {
+            if ($arm instanceof \ReflectionIntersectionType) {
+                $members = [];
+
+                foreach ($arm->getTypes() as $member) {
+                    $members[] = $member->getName();
+                }
+
+                $named[] = implode('&', $members);
+
                 continue;
             }
 
@@ -349,7 +355,12 @@ final class ErrorMessages
                 continue;
             }
 
-            $named[] = $arm->getName();
+            $name = $arm->getName();
+            $named[] = $name;
+
+            if (enum_exists($name)) {
+                $hasEnum = true;
+            }
         }
 
         $basicNames = [];
@@ -362,16 +373,6 @@ final class ErrorMessages
 
             $basicNames[] = $name;
             $basicTotal++;
-        }
-
-        $hasEnum = false;
-
-        foreach ($named as $name) {
-            if (!enum_exists($name)) {
-                continue;
-            }
-
-            $hasEnum = true;
         }
 
         // Basic types only

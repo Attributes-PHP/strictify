@@ -73,7 +73,7 @@ describe('Intersection constructor argument validation', function () {
 });
 
 describe('native intersection type hints', function () {
-    it('validates an intersection type hint and renders it as mixed', function () {
+    it('validates an intersection type hint and renders every member', function () {
         $model = new class extends BaseModel {
             public CountableInterface&IterableInterface $v;
         };
@@ -85,7 +85,34 @@ describe('native intersection type hints', function () {
             validate(['v' => new CountableClass], $model);
             expect(false)->toBeTrue('ValidationException expected');
         } catch (ValidationException $e) {
-            expect($e->getErrors())->toBe(['v' => ['Must be mixed']]);
+            expect($e->getErrors())->toBe([
+                'v' => [
+                    'Must be Attributes\Strictify\Tests\Models\Interfaces\CountableInterface'
+                        .'&Attributes\Strictify\Tests\Models\Interfaces\IterableInterface',
+                ],
+            ]);
+        }
+    });
+
+    it('validates the intersection arm of a DNF hint', function () {
+        $model = new class extends BaseModel {
+            public (CountableInterface&IterableInterface)|null $v;
+        };
+
+        expect(validate(['v' => new IterableCountableClass], $model)->v)
+            ->toBeInstanceOf(IterableCountableClass::class);
+        expect(validate(['v' => null], $model)->v)->toBeNull();
+
+        try {
+            validate(['v' => new CountableClass], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'v' => [
+                    'Must be null or Attributes\Strictify\Tests\Models\Interfaces\CountableInterface'
+                        .'&Attributes\Strictify\Tests\Models\Interfaces\IterableInterface',
+                ],
+            ]);
         }
     });
 });
