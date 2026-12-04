@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Intersection hints in error messages
+
+A native intersection hint used to report itself as `mixed`:
+
+```php
+class Collection extends BaseModel
+{
+    public Countable&ArrayAccess $collection;
+}
+
+validate(['collection' => new stdClass()], new Collection());
+// before: ['collection' => ['Must be mixed']]
+// now:    ['collection' => ['Must be Attributes\App\Countable&Attributes\App\ArrayAccess']]
+```
+
+- Members keep their declaration order and are joined with `&`, the way PHP writes the hint; class names are fully qualified, like every other class arm in a message.
+- DNF hints such as `(Countable&ArrayAccess)|null` failed while rendering the message itself — a `TypeError` out of the type-name helper — and now report `Must be null or Attributes\App\Countable&Attributes\App\ArrayAccess`.
+- A `#[Union]` that does not repeat the native hint now names the intersection it missed: `must contain the same type-hints as the native union hint (null or Attributes\App\Countable&Attributes\App\ArrayAccess)`.
+
 ### `toDict()` json and php modes
 
 `json` mode now emits a structure that `json_encode()` accepts as-is, while `php` mode keeps the values that carry a type:
