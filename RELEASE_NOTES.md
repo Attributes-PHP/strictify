@@ -352,7 +352,7 @@ composer benchmark
 
 ## Compatibility
 
-- PHP 8.2 or later, no extensions beyond the defaults.
+- PHP 8.3 or later, no extensions beyond the defaults.
 - PHP 8.4 property hooks: writes go through `set` hooks, virtual properties are skipped, `toDict()` reads through `get` hooks.
 - Same API as [Strictify Extension](https://github.com/Attributes-PHP/strictify-ext); switching between the two needs no code changes.
 
