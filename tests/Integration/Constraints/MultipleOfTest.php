@@ -67,3 +67,29 @@ describe('MultipleOf validation', function () {
         }
     });
 });
+
+describe('MultipleOf with a zero divisor', function () {
+    it('accepts zero for int and float divisors alike', function (int|float $divisor, int|float $value) {
+        $model = match (true) {
+            is_int($divisor) => new class extends BaseModel {
+                #[MultipleOf(0)]
+                public int|float $value;
+            },
+            default => new class extends BaseModel {
+                #[MultipleOf(0.0)]
+                public int|float $value;
+            },
+        };
+
+        expect(validate(['value' => $value], $model)->value)->toEqual($value);
+    })->with([[0, 0], [0, 0.0], [0.0, 0.0], [0.0, 0]]);
+
+    it('rejects every non-zero value', function (int|float $value) {
+        $model = new class extends BaseModel {
+            #[MultipleOf(0.0)]
+            public int|float $value;
+        };
+
+        expect(fn () => validate(['value' => $value], $model))->toThrow(ValidationException::class);
+    })->with([1, -1, 0.3, PHP_INT_MIN]);
+});
