@@ -495,6 +495,7 @@ describe('toDict mode argument', function () {
         $model->data->level = EnumStrTwoValues::One;
 
         expect($model->toDict())->toBe(['data' => ['inner' => ['label' => 'x'], 'level' => 'one']]);
+        expect(json_encode($model->toDict()))->toBe('{"data":{"inner":{"label":"x"},"level":"one"}}');
         expect($model->toDict(mode: 'php')['data'])->toBe($model->data);
     });
 
@@ -560,6 +561,7 @@ describe('toDict mode argument', function () {
         $model->child = $model;
 
         expect(fn () => $model->toDict())->toThrow(MaxDepthException::class, 'Maximum serialization nesting depth');
+        expect(fn () => $model->toDict(mode: 'php'))->toThrow(MaxDepthException::class);
     });
 
     it('rejects an unknown mode', function () {
