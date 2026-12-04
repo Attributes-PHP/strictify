@@ -323,6 +323,25 @@ describe('call function dependencies', function () {
         $result = call('Attributes\Strictify\Tests\Integration\call_function_takes_variadic', [], ['a', 'b', 'c']);
         expect($result)->toBe(['a', 'b', 'c']);
     });
+
+    it('stops consuming positional dependencies at the first unfilled optional parameter', function () {
+        $fn = function (string $a, string $b = 'd', string $c = 'e'): string {
+            return $a.$b.$c;
+        };
+
+        // 'c' would match by name, but the run stops at $b: no positional
+        // dependency is left and $b is optional
+        expect(call($fn, [], ['A', 'c' => 'C']))->toBe('Ade');
+    });
+
+    it('treats a union-typed parameter as a dependency, not a model', function () {
+        $fn = function (string|int $value): string {
+            return is_string($value) ? 'str' : 'int';
+        };
+
+        expect(call($fn, [], ['v']))->toBe('str');
+        expect(call($fn, [], [7]))->toBe('int');
+    });
 });
 
 describe('call function ArrayAccess dependencies', function () {

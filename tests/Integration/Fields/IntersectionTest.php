@@ -72,6 +72,24 @@ describe('Intersection constructor argument validation', function () {
     );
 });
 
+describe('native intersection type hints', function () {
+    it('validates an intersection type hint and renders it as mixed', function () {
+        $model = new class extends BaseModel {
+            public CountableInterface&IterableInterface $v;
+        };
+
+        expect(validate(['v' => new IterableCountableClass], $model)->v)
+            ->toBeInstanceOf(IterableCountableClass::class);
+
+        try {
+            validate(['v' => new CountableClass], $model);
+            expect(false)->toBeTrue('ValidationException expected');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe(['v' => ['Must be mixed']]);
+        }
+    });
+});
+
 describe('Intersection attribute array data validation', function () {
     it('accepts an array of instances implementing every interface', function () {
         $model = new
