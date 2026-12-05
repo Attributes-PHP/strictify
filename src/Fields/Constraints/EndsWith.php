@@ -40,6 +40,8 @@ final readonly class EndsWith implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -50,6 +52,8 @@ final readonly class EndsWith implements Field
     /**
      * The compile-time argument rules: an empty list fails every input,
      * and an empty suffix matches every value.
+     *
+     * @internal
      */
     public function argError(): ?string
     {

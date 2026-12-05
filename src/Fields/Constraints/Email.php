@@ -71,6 +71,8 @@ final readonly class Email implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -93,6 +95,8 @@ final readonly class Email implements Field
     /**
      * The compile-time argument rule: an empty string or an empty list
      * allows no domain at all, so the constraint would fail every input.
+     *
+     * @internal
      */
     public function argError(): ?string
     {

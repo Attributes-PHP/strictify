@@ -27,6 +27,8 @@ final readonly class Regex implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -39,6 +41,8 @@ final readonly class Regex implements Field
      * parses the delimiter and modifiers the way preg does and compiles
      * through preg with a temporary error handler, so an invalid pattern
      * is rejected here without a PHP warning escaping from validate().
+     *
+     * @internal
      */
     public function argError(): ?string
     {
