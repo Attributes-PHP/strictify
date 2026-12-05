@@ -42,6 +42,8 @@ final readonly class StartsWith implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -52,6 +54,8 @@ final readonly class StartsWith implements Field
     /**
      * The compile-time argument rules: an empty list fails every input,
      * and an empty prefix matches every value.
+     *
+     * @internal
      */
     public function argError(): ?string
     {

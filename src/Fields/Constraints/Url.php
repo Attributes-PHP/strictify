@@ -82,6 +82,8 @@ final readonly class Url implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -131,6 +133,8 @@ final readonly class Url implements Field
      * The compile-time argument rules: an empty string or an empty list
      * allows no protocol/host at all, so the constraint would fail every
      * input.
+     *
+     * @internal
      */
     public function argError(): ?string
     {

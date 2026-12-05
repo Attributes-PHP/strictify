@@ -52,6 +52,8 @@ final readonly class MultipleOf implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -63,6 +65,8 @@ final readonly class MultipleOf implements Field
      * The compile-time argument rule: every comparison against NAN is
      * false, so a NAN bound would silently turn the constraint into an
      * always-fail (or always-pass) rule.
+     *
+     * @internal
      */
     public function argError(): ?string
     {

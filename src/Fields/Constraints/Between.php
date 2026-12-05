@@ -30,6 +30,8 @@ final readonly class Between implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -42,6 +44,8 @@ final readonly class Between implements Field
     /**
      * The compile-time argument rules: a NAN bound compares false against
      * everything, and inverted bounds make the constraint unsatisfiable.
+     *
+     * @internal
      */
     public function argError(): ?string
     {

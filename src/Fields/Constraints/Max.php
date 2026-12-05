@@ -27,6 +27,8 @@ final readonly class Max implements Field
      * The error to report for a value that failed validate(): the catalog
      * error key and the {expected} placeholder override.
      *
+     * @internal
+     *
      * @return array{string, string|null}
      */
     public function error(mixed $value): array
@@ -37,6 +39,8 @@ final readonly class Max implements Field
     /**
      * The compile-time argument rule: a NAN bound would make the
      * constraint silently pass every value.
+     *
+     * @internal
      */
     public function argError(): ?string
     {
