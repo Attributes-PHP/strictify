@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Fields\Constraints;
 
-use Attributes\Strictify\Fields\Field;
+use Attributes\Strictify\Fields\NativeConstraint;
 use Attributes\Strictify\Internal\ErrorMessages;
 use Attributes\Strictify\Internal\Value;
 
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_PARAMETER)]
-final readonly class Email implements Field
+final readonly class Email implements NativeConstraint
 {
     private const PATTERN = '~^[A-Za-z0-9.!#$%&\'*+\\/?^_`{|}\\~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$~';
 

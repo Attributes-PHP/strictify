@@ -46,7 +46,7 @@ it('documents every ErrorMessage key with the runtime default', function () {
         ->toEqualCanonicalizing(array_keys($runtime))
         ->and($documented)
         ->toBe($runtime);
-})->skip('unnecessary');
+})->skip(! extension_loaded('attributes-strictify'), 'Stubs are part of the extension API, not the pure-PHP library');
 
 /*
  * The other half of the contract: every key of the runtime default catalog is
@@ -71,7 +71,10 @@ it('exposes every catalog key with the runtime default', function () {
         ->toEqualCanonicalizing(array_keys($defaults))
         ->and($runtime)
         ->toBe($defaults);
-});
+})->skip(
+    extension_loaded('attributes-strictify'),
+    'ErrorMessages is not part of the extension API, only of the pure-PHP library',
+);
 
 it('overrides the message of the constraints added with the parity batch', function (string $key, string $expected) {
     $model = match ($key) {

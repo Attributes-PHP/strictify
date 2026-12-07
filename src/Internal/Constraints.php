@@ -47,6 +47,7 @@ use Attributes\Strictify\Fields\Constraints\Version;
 use Attributes\Strictify\Fields\Constraints\Xdigit;
 use Attributes\Strictify\Fields\Dict;
 use Attributes\Strictify\Fields\Intersection;
+use Attributes\Strictify\Fields\NativeConstraint;
 use Attributes\Strictify\Fields\Sequence;
 use Attributes\Strictify\Fields\Union;
 use Attributes\Strictify\Type;
@@ -188,7 +189,61 @@ final class Constraints
             }
         }
 
+        // A Union declares at least two types: a bitmask arm counts one type
+        // per bit, so T_BOOL | T_INT is valid while a lone T_INT is not
+        if ($instance instanceof Union) {
+            $reason = self::unionArmCountError($instance);
+
+            if ($reason !== null) {
+                throw new InvalidBaseModelException(sprintf(
+                    'Attribute "%s" on %s::$%s: %s',
+                    $attribute->getName(),
+                    $property->getDeclaringClass()->getName(),
+                    $property->getName(),
+                    $reason,
+                ));
+            }
+        }
+
         return $instance;
+    }
+
+    /**
+     * The reason a Union declaration names fewer than two types, or null
+     * when it is fine. A bitmask arm counts one type per bit it sets; every
+     * other arm counts one.
+     */
+    private static function unionArmCountError(Union $union): ?string
+    {
+        $types = 0;
+
+        foreach ($union->of as $arm) {
+            $mask = is_int($arm) ? $arm : ($arm instanceof Type ? $arm->value : 0);
+
+            if ($mask === 0) {
+                $types += 1;
+
+                continue;
+            }
+
+            if (($mask & Masks::DICT) !== 0) {
+                $mask = ($mask & ~Masks::DICT) | Masks::ARRAY;
+            }
+
+            foreach (Masks::BASIC_NAMES as [$bit]) {
+                if (($mask & $bit) === 0) {
+                    continue;
+                }
+
+                $types++;
+            }
+        }
+
+        if ($types >= 2) {
+            return null;
+        }
+
+        return sprintf('at least two types are required, got (%s).', $union->armsExpected());
     }
 
     /**
@@ -276,12 +331,135 @@ final class Constraints
     }
 
     /**
+     * Type-hint compatibility of the constraints, checked once per property:
+     * a constraint sees the value its property's hint produced, so a
+     * constraint whose accepted types cannot overlap with the hint can never
+     * pass — the model would carry a rule that fails every input. Untyped
+     * and mixed hints are never rejected, and neither are userland
+     * constraints and #[Union], which declare no accepted types.
+     *
+     * @param  list<object>  $constraints
+     */
+    public static function checkTypeHintCompatibility(
+        ReflectionProperty $property,
+        TypePlan $plan,
+        array $constraints,
+    ): void {
+        if ($plan->untyped || $plan->mixed) {
+            return;
+        }
+
+        $hintMask = $plan->basicMask & ~Masks::NULL;
+
+        if ($plan->classes !== [] || $plan->intersections !== []) {
+            $hintMask |= Masks::OBJECT;
+        }
+
+        if ($hintMask === 0) {
+            return;
+        }
+
+        foreach ($constraints as $constraint) {
+            $acceptedMask = self::acceptedValueMask($constraint);
+
+            if ($acceptedMask === 0 || ($acceptedMask & $hintMask) !== 0) {
+                continue;
+            }
+
+            throw new InvalidBaseModelException(sprintf(
+                'Attribute "%s" on %s::$%s can only be declared on %s properties: the property\'s type hint can never produce such a value.',
+                $constraint::class,
+                $property->getDeclaringClass()->getName(),
+                $property->getName(),
+                self::maskToString($acceptedMask),
+            ));
+        }
+    }
+
+    /**
+     * The value-type mask a constraint can check, or 0 when it is unchecked
+     * (a userland class, whose validate() decides for itself, and #[Union],
+     * which declares its own arms). #[In] takes the types of the values it
+     * declares, since the comparison is strict.
+     */
+    private static function acceptedValueMask(object $constraint): int
+    {
+        if ($constraint instanceof In) {
+            $mask = 0;
+
+            foreach ($constraint->values as $value) {
+                $mask |= Masks::of($value);
+            }
+
+            return $mask;
+        }
+
+        if (!$constraint instanceof NativeConstraint) {
+            return 0;
+        }
+
+        return match ($constraint::class) {
+            Between::class,
+            Max::class,
+            Min::class,
+            MultipleOf::class,
+            Even::class,
+            Odd::class,
+            Positive::class,
+            Negative::class,
+                => Masks::INT | Masks::FLOAT,
+            PrimeNumber::class => Masks::INT,
+            Size::class, Contains::class, ContainsAny::class => Masks::STRING | Masks::ARRAY,
+            // Array and object hints are legitimate here: the constraint is
+            // also the format toDict() applies to the dates of a list, and a
+            // DateTimeInterface instance passes validation as-is
+            DateTime::class => Masks::STRING | Masks::ARRAY | Masks::OBJECT,
+            default => Masks::STRING,
+        };
+    }
+
+    /**
+     * Expands a mask into its type names in the loose-mode coercion order,
+     * joined with ", " and a final " or ".
+     */
+    private static function maskToString(int $mask): string
+    {
+        $names = [];
+
+        foreach (Masks::BASIC_NAMES as [$bit, $name]) {
+            if (($mask & $bit) === 0) {
+                continue;
+            }
+
+            $names[] = $name;
+        }
+
+        $total = count($names);
+
+        if ($total === 0) {
+            return 'mixed';
+        }
+
+        $result = '';
+
+        foreach ($names as $index => $name) {
+            if ($index > 0) {
+                $result .= ($index + 1) === $total ? ' or ' : ', ';
+            }
+
+            $result .= $name;
+        }
+
+        return $result;
+    }
+
+    /**
      * Runs one constraint against a value. Returns true when the value
      * passes; on failure the error is added to the collection.
      */
     public static function run(
         object $constraint,
-        mixed $value,
+        mixed &$value,
         ?string $parentPath,
         string $fieldName,
         ReflectionProperty $property,
@@ -297,7 +475,7 @@ final class Constraints
         }
 
         if ($constraint instanceof Union) {
-            if ($constraint->validateScalar($value)) {
+            if ($constraint->validateScalar($value, $configs->strict, TypeHintValidator::plan($property))) {
                 return true;
             }
 

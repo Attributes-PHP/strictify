@@ -11,7 +11,6 @@ $invalidStringLoose = [
     (object) ['a' => 1, 'b' => 2],
     new class {},
     new DateTime,
-    null,
 ];
 
 dataset('invalid string strict', [
@@ -23,6 +22,7 @@ dataset('invalid string strict', [
     true,
     [[1, 2, 3]],
     (object) [[3, 3]],
+    null,
     ...$invalidStringLoose,
 ]);
 

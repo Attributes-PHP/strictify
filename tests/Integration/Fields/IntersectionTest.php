@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Attributes\Strictify\Tests\Integration\Fields;
 
 use Attributes\Strictify\BaseModel;
+use Attributes\Strictify\Exceptions\InvalidBaseModelException;
 use Attributes\Strictify\Exceptions\ValidationException;
+use Attributes\Strictify\Fields\Dict;
 use Attributes\Strictify\Fields\Intersection;
 use Attributes\Strictify\Fields\Sequence;
 use Attributes\Strictify\ModelConfigs;
@@ -70,6 +72,46 @@ describe('Intersection constructor argument validation', function () {
         ValueError::class,
         'Intersection::__construct(): Argument #1 must be a class or interface, "Attributes\Strictify\Type" given',
     );
+});
+
+describe('Intersection arm count rule', function () {
+    it('rejects a declaration naming a single type', function () {
+        $model = new
+            #[ModelConfigs(strict: false)]
+            class extends BaseModel {
+                #[Intersection(CountableInterface::class)]
+                public array $items;
+            };
+
+        expect(fn () => validate(['items' => []], $model))->toThrow(
+            InvalidBaseModelException::class,
+            'at least two types are required, got (Attributes\Strictify\Tests\Models\Interfaces\CountableInterface).',
+        );
+    });
+
+    it('rejects a Sequence element naming a single type', function () {
+        $model = new class extends BaseModel {
+            #[Sequence(of: new Intersection(CountableInterface::class))]
+            public array $items;
+        };
+
+        expect(fn () => validate(['items' => []], $model))->toThrow(
+            InvalidBaseModelException::class,
+            'at least two types are required, got (Attributes\Strictify\Tests\Models\Interfaces\CountableInterface).',
+        );
+    });
+
+    it('rejects a Dict value naming a single type', function () {
+        $model = new class extends BaseModel {
+            #[Dict(key: Type::string, of: new Intersection(CountableInterface::class))]
+            public array $map;
+        };
+
+        expect(fn () => validate(['map' => []], $model))->toThrow(
+            InvalidBaseModelException::class,
+            'at least two types are required, got (Attributes\Strictify\Tests\Models\Interfaces\CountableInterface).',
+        );
+    });
 });
 
 describe('native intersection type hints', function () {
@@ -202,7 +244,7 @@ describe('Intersection attribute array data validation', function () {
         $model = new
             #[ModelConfigs(strict: false)]
             class extends BaseModel {
-                #[Intersection(IntersectionBothConcrete::class)]
+                #[Intersection(IntersectionBothConcrete::class, CountableInterface::class)]
                 public array $items;
             };
 
@@ -214,7 +256,10 @@ describe('Intersection attribute array data validation', function () {
             expect(false)->toBeTrue();
         } catch (ValidationException $e) {
             expect($e->getErrors())->toBe([
-                'items.0' => ['Must be Attributes\Strictify\Tests\Integration\Fields\IntersectionBothConcrete'],
+                'items.0' => [
+                    'Must be Attributes\Strictify\Tests\Integration\Fields\IntersectionBothConcrete and'
+                        .' Attributes\Strictify\Tests\Models\Interfaces\CountableInterface',
+                ],
             ]);
         }
     });

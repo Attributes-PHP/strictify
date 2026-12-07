@@ -299,19 +299,19 @@ describe('validate function error handling', function () {
             'model' => new class extends BaseModel {
                 public bool|int $field;
             },
-            'expectedErrorMessage' => 'Must be boolean or integer',
+            'expectedErrorMessage' => 'Must be integer or boolean',
         ],
         'three-type-hints' => [
             'model' => new class extends BaseModel {
                 public bool|int|float $field;
             },
-            'expectedErrorMessage' => 'Must be boolean, integer or float',
+            'expectedErrorMessage' => 'Must be integer, float or boolean',
         ],
         'five-type-hints' => [
             'model' => new class extends BaseModel {
                 public bool|int|float|string|array $field;
             },
-            'expectedErrorMessage' => 'Must be boolean, integer, float, string or array',
+            'expectedErrorMessage' => 'Must be integer, float, string, boolean or array',
         ],
     ]);
 
@@ -407,7 +407,7 @@ describe('validate function error handling', function () {
                 'field.field' => ['Field is required'],
                 'field.secondField' => ['Field is required'],
                 'field' => [
-                    'Must be boolean, integer, float, Attributes\Strictify\Tests\Integration\Validate\BasicModel or Attributes\Strictify\Tests\Integration\Validate\SecondBasicModel',
+                    'Must be integer, float, boolean, Attributes\Strictify\Tests\Integration\Validate\BasicModel or Attributes\Strictify\Tests\Integration\Validate\SecondBasicModel',
                 ],
             ],
         ],
@@ -582,7 +582,7 @@ describe('custom ErrorMessage attribute messages', function () {
             },
             'input' => ['name' => ['not' => 'a string']],
             'expectedErrors' => [
-                'name' => ['Must be boolean, integer or string'],
+                'name' => ['Must be integer, string or boolean'],
             ],
         ],
         'uses default type - positional argument' => [
@@ -592,7 +592,7 @@ describe('custom ErrorMessage attribute messages', function () {
             },
             'input' => ['name' => ['not' => 'a string']],
             'expectedErrors' => [
-                'name' => ['Must be boolean, integer or string'],
+                'name' => ['Must be integer, string or boolean'],
             ],
         ],
     ]);

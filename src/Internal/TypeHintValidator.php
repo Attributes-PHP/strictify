@@ -16,7 +16,7 @@ use ReflectionUnionType;
  * Validates a raw value against a property's type hint, with the same arm
  * ordering semantics as the engine: exact matches win over coercions, and
  * the builtin arms of a union collapse into one basic mask whose loose
- * verification prefers boolean, then integer, float, string.
+ * verification prefers integer, float, string, then boolean.
  *
  * Type hints are compiled into TypePlan instances once per property, so the
  * arm walk and the class resolution do not repeat per validated value.
@@ -115,17 +115,35 @@ final class TypeHintValidator
         }
 
         if ($plan->basicMask !== 0) {
+            // A string-only arm takes the word for a boolean and the empty
+            // string for null, where the engine would write "1"/"" or
+            // reject the null
+            if (
+                !$configs->strict
+                && ($plan->basicMask & Masks::STRING) !== 0
+                && ($plan->basicMask & (Masks::INT | Masks::FLOAT | Masks::BOOL)) === 0
+            ) {
+                $rewritten = Coercion::stringArmRewrite($value);
+
+                if ($rewritten !== null) {
+                    return ['ok' => true, 'value' => $rewritten];
+                }
+            }
+
+            // Scalars coerce in the loose-mode int, float, string order; the
+            // boolean bit is kept out of the mask so its truthiness never
+            // stands in for coerceBool()'s spellings
+            $coerced = Coercion::verifyScalar($value, $plan->basicMask & ~Masks::BOOL, $configs->strict);
+
+            if ($coerced !== null) {
+                return ['ok' => true, 'value' => $coerced];
+            }
+
             if (!$configs->strict && ($plan->basicMask & Masks::BOOL) !== 0) {
                 $bool = Coercion::coerceBool($value);
 
                 if ($bool !== null) {
                     return ['ok' => true, 'value' => $bool];
-                }
-            } else {
-                $coerced = Coercion::verifyScalar($value, $plan->basicMask, $configs->strict);
-
-                if ($coerced !== null) {
-                    return ['ok' => true, 'value' => $coerced];
                 }
             }
         }

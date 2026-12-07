@@ -378,14 +378,24 @@ final class ArraySpecValidator
                 continue;
             }
 
-            if (!$configs->strict && ($arm->basicMask & Masks::BOOL) !== 0) {
-                $bool = Coercion::coerceBool($element);
+            // A string-only arm takes the word for a boolean and the empty
+            // string for null, where the engine would write "1"/"" or
+            // reject the null
+            if (
+                !$configs->strict
+                && ($arm->basicMask & Masks::STRING) !== 0
+                && ($arm->basicMask & (Masks::INT | Masks::FLOAT | Masks::BOOL)) === 0
+            ) {
+                $rewritten = Coercion::stringArmRewrite($element);
 
-                if ($bool !== null) {
-                    return ['status' => 'valid', 'value' => $bool];
+                if ($rewritten !== null) {
+                    return ['status' => 'valid', 'value' => $rewritten];
                 }
             }
 
+            // Scalar coercions run per bit, in the loose-mode int, float,
+            // string order: bitmask arguments lose the declaration order a
+            // plain argument list keeps, so a consistent order replaces it
             foreach ([Masks::INT, Masks::FLOAT, Masks::STRING] as $bit) {
                 if (($arm->basicMask & $bit) === 0) {
                     continue;
@@ -395,6 +405,16 @@ final class ArraySpecValidator
 
                 if ($coerced !== null) {
                     return ['status' => 'valid', 'value' => $coerced];
+                }
+            }
+
+            // The boolean arm is last: only the spellings coerceBool()
+            // knows coerce, never the engine's truthiness
+            if (!$configs->strict && ($arm->basicMask & Masks::BOOL) !== 0) {
+                $bool = Coercion::coerceBool($element);
+
+                if ($bool !== null) {
+                    return ['status' => 'valid', 'value' => $bool];
                 }
             }
         }
@@ -496,7 +516,7 @@ final class ArraySpecValidator
         $spec->arms = $arms;
 
         if ($spec->isIntersection) {
-            self::validateIntersectionArms($spec);
+            self::validateIntersectionArms($spec, $property);
         }
 
         return $spec;
@@ -541,7 +561,7 @@ final class ArraySpecValidator
         $spec->arms = $arms;
 
         if ($spec->isIntersection) {
-            self::validateIntersectionArms($spec);
+            self::validateIntersectionArms($spec, $property);
         }
 
         return $spec;
@@ -713,22 +733,36 @@ final class ArraySpecValidator
         if ($isIntersection) {
             $spec->isIntersection = true;
             $spec->arms = $arms;
-            self::validateIntersectionArms($spec);
+            self::validateIntersectionArms($spec, $property);
         }
 
         return $arms;
     }
 
     /**
-     * Validates that an intersection spec only declares class arms.
+     * Validates an intersection spec: only class arms, and at least two of
+     * them — an intersection combines its members with "and", so a single
+     * member constrains nothing its own type does not.
      */
-    private static function validateIntersectionArms(Spec $spec): void
+    private static function validateIntersectionArms(Spec $spec, ReflectionProperty $property): void
     {
         foreach ($spec->arms as $arm) {
             if ($arm->class === null) {
                 throw new \ValueError('Intersection types must be class names.');
             }
         }
+
+        if (count($spec->arms) >= 2) {
+            return;
+        }
+
+        throw new \ValueError(sprintf(
+            'Attribute "%s" on %s::$%s: at least two types are required, got (%s).',
+            Intersection::class,
+            $property->getDeclaringClass()->getName(),
+            $property->getName(),
+            self::armsExpected($spec->arms, true),
+        ));
     }
 
     /**

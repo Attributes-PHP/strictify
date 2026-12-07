@@ -153,7 +153,10 @@ describe('type-hint validation (loose mode)', function () {
     });
 
     describe('loose coercion values', function () {
-        it('coerces numeric strings, integral floats and bools to the exact int value', function (mixed $value, int $expected) {
+        it('coerces numeric strings, integral floats and bools to the exact int value', function (
+            mixed $value,
+            int $expected,
+        ) {
             $model = new
                 #[ModelConfigs(strict: false)]
                 class extends BaseModel {
@@ -195,8 +198,9 @@ describe('type-hint validation (loose mode)', function () {
         })->with([
             [42, '42'],
             [1.5, '1.5'],
-            [true, '1'],
-            [false, ''],
+            'true' => [true, 'true'],
+            'false' => [false, 'false'],
+            'null' => [null, ''],
             ['2.5', '2.5'],
         ]);
 
@@ -266,6 +270,17 @@ describe('type-hint validation (loose mode)', function () {
             'two point five' => [2.5],
         ]);
 
+        it('coerces a union of basic types in the fixed int, float, string, bool order', function () {
+            $model = new
+                #[ModelConfigs(strict: false)]
+                class extends BaseModel {
+                    public int|bool $code;
+                };
+
+            expect(validate(['code' => '1'], $model)->code)->toBe(1);
+            expect(validate(['code' => 'true'], $model)->code)->toBeTrue();
+        });
+
         it('coerces an integral float to int within the engine int range only', function () {
             $model = new
                 #[ModelConfigs(strict: false)]
@@ -276,28 +291,34 @@ describe('type-hint validation (loose mode)', function () {
             expect(validate(['value' => 2.0], $model)->value)->toBe(2);
 
             try {
-                validate(['value' => 9.223372036854776E+18], $model);
+                validate(['value' => 9.223_372_036_854_776E+18], $model);
                 expect(false)->toBeTrue();
             } catch (ValidationException $e) {
                 expect($e->getErrors())->toBe(['value' => ['Must be integer']]);
             }
 
-            $negative = validate(['value' => -9.223372036854775E+18], $model)->value;
+            $negative = validate(['value' => -9.223_372_036_854_775E+18], $model)->value;
             expect($negative)->toBeInt()->toBeLessThan(0);
         });
 
         it('rejects floats outside the engine int range', function (float $value) {
             expect(Coercion::verifyScalar($value, Masks::INT, false))->toBeNull();
         })->with([
-            [9.223372036854776E+18],   // 2^63, out of range
+            [9.223372036854776E+18], // 2^63, out of range
             [-9.5E+18],
             [INF],
             [NAN],
-        ]);
+        ])->skip(
+            extension_loaded('attributes-strictify'),
+            'Coercion is not part of the extension API, only of the pure-PHP library',
+        );
 
         it('accepts the largest in-range float as int', function () {
             expect(Coercion::verifyScalar(9.0E+18, Masks::INT, false))->toBe(9000000000000000000);
-        });
+        })->skip(
+            extension_loaded('attributes-strictify'),
+            'Coercion is not part of the extension API, only of the pure-PHP library',
+        );
     });
 
     describe('DateTime types', function () {

@@ -24,9 +24,9 @@ describe('Email constraint', function () {
     })->with([
         'andre@example.com',
         'a.b+tag@sub.domain.co',
-        'a@b.co',         // minimal local part and domain, two-letter TLD
+        'a@b.co', // minimal local part and domain, two-letter TLD
         'a@mail.example.com', // subdomains are valid without a declared $domain
-        'a@b.xn--p1ai',   // punycode TLD
+        'a@b.xn--p1ai', // punycode TLD
     ]);
 
     it('reports an error for invalid values', function (mixed $value) {
@@ -42,13 +42,13 @@ describe('Email constraint', function () {
             expect($e->getErrors())->toBe(['value' => ['Must be a valid email address']]);
         }
     })->with([
-        'a@b.c',          // one-letter TLD
-        'a@b',            // no dot: no TLD at all
-        'a@b..com',       // empty label
-        'a b@example.com',// whitespace in the local part
-        'plainaddress',   // no @
-        '@example.com',   // empty local part
-        'a@',             // empty domain
+        'a@b.c', // one-letter TLD
+        'a@b', // no dot: no TLD at all
+        'a@b..com', // empty label
+        'a b@example.com', // whitespace in the local part
+        'plainaddress', // no @
+        '@example.com', // empty local part
+        'a@', // empty domain
         '',
         42,
     ]);
@@ -207,7 +207,13 @@ describe('Email constructor', function () {
         'array with int' => [['example.com', 1], 'Argument #1 ($domain) must contain only strings, int given'],
         'array with bool' => [['example.com', true], 'Argument #1 ($domain) must contain only strings, true given'],
         'array with float' => [['example.com', 2.5], 'Argument #1 ($domain) must contain only strings, float given'],
-        'array with array' => [['example.com', ['ok@.com']], 'Argument #1 ($domain) must contain only strings, array given'],
-        'array with object' => [['example.com', new \stdClass], 'Argument #1 ($domain) must contain only strings, stdClass given'],
+        'array with array' => [
+            ['example.com', ['ok@.com']],
+            'Argument #1 ($domain) must contain only strings, array given',
+        ],
+        'array with object' => [
+            ['example.com', new \stdClass],
+            'Argument #1 ($domain) must contain only strings, stdClass given',
+        ],
     ]);
 });

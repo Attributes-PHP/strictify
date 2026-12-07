@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Fields\Constraints;
 
-use Attributes\Strictify\Fields\Field;
+use Attributes\Strictify\Fields\NativeConstraint;
 use Attributes\Strictify\Internal\ErrorMessages;
 
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_PARAMETER)]
-final readonly class CreditCard implements Field
+final readonly class CreditCard implements NativeConstraint
 {
     public function validate(mixed $value): bool
     {

@@ -462,7 +462,9 @@ describe('toDict mode argument', function () {
             public mixed $payload;
         };
         $model->payload = new class($inner) implements \JsonSerializable {
-            public function __construct(private readonly BaseModel $inner) {}
+            public function __construct(
+                private readonly BaseModel $inner,
+            ) {}
 
             public function jsonSerialize(): mixed
             {
@@ -474,11 +476,13 @@ describe('toDict mode argument', function () {
             }
         };
 
-        expect($model->toDict())->toBe(['payload' => [
-            'model' => ['name' => 'John', 'level' => 'two'],
-            'when' => '1994-01-01T09:00:00+00:00',
-            'level' => 'one',
-        ]]);
+        expect($model->toDict())->toBe([
+            'payload' => [
+                'model' => ['name' => 'John', 'level' => 'two'],
+                'when' => '1994-01-01T09:00:00+00:00',
+                'level' => 'one',
+            ],
+        ]);
         expect($model->toDict(mode: 'php')['payload'])->toBe($model->payload);
     });
 
@@ -521,7 +525,7 @@ describe('toDict mode argument', function () {
         };
         $model->value = $value;
 
-        expect(fn () => $model->toDict())->toThrow(ValueError::class, $reason);
+        expect($model->toDict(...))->toThrow(ValueError::class, $reason);
     })->with([
         'nan' => [NAN, 'NAN is not representable'],
         'inf' => [INF, 'INF is not representable'],
@@ -547,8 +551,10 @@ describe('toDict mode argument', function () {
         $dict = $model->toDict(mode: 'php');
 
         expect(is_nan($dict['nan']))->toBeTrue()
-            ->and($dict['resource'])->toBe($resource)
-            ->and($dict['closure'])->toBe($closure);
+            ->and($dict['resource'])
+            ->toBe($resource)
+            ->and($dict['closure'])
+            ->toBe($closure);
 
         fclose($resource);
     });
@@ -560,7 +566,7 @@ describe('toDict mode argument', function () {
 
         $model->child = $model;
 
-        expect(fn () => $model->toDict())->toThrow(MaxDepthException::class, 'Maximum serialization nesting depth');
+        expect($model->toDict(...))->toThrow(MaxDepthException::class, 'Maximum serialization nesting depth');
         expect(fn () => $model->toDict(mode: 'php'))->toThrow(MaxDepthException::class);
     });
 

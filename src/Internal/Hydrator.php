@@ -272,6 +272,10 @@ final class Hydrator
                     'name' => $property->getName(),
                 ];
 
+                $constraints = Constraints::of($property);
+
+                Constraints::checkTypeHintCompatibility($property, $plan, $constraints);
+
                 $entries[] = [
                     'property' => $property,
                     'name' => $property->getName(),
@@ -279,7 +283,7 @@ final class Hydrator
                     'hasDefault' => $property->hasDefaultValue(),
                     'sensitive' => ErrorMessages::isSensitive($property),
                     'plan' => $plan,
-                    'constraints' => Constraints::of($property),
+                    'constraints' => $constraints,
                 ];
             }
         }

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Fields\Constraints;
 
-use Attributes\Strictify\Fields\Field;
+use Attributes\Strictify\Fields\NativeConstraint;
 use Attributes\Strictify\Internal\ErrorMessages;
 
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_PARAMETER)]
-final readonly class Ip implements Field
+final readonly class Ip implements NativeConstraint
 {
     public ?string $version;
 
@@ -50,7 +50,9 @@ final readonly class Ip implements Field
      */
     public function error(mixed $value): array
     {
-        return [ErrorMessages::IP, null];
+        $family = $this->version === 'v4' ? 'IPv4' : ($this->version === 'v6' ? 'IPv6' : 'IP');
+
+        return [ErrorMessages::IP, $family];
     }
 
     private static function isIpv4(string $s): bool

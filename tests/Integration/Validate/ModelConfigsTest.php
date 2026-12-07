@@ -164,8 +164,8 @@ describe('ModelConfigs option normalization', function () {
     it('normalizes the alias generator and extra values', function () {
         expect((new ModelConfigs(aliasGenerator: 'SNAKE'))->getAliasGenerator())->toBe('snake');
         expect((new ModelConfigs(extra: 'ALLOW'))->getExtra())->toBe('allow');
-        expect((new ModelConfigs())->getAliasGenerator())->toBeNull();
-        expect((new ModelConfigs())->getExtra())->toBeNull();
+        expect((new ModelConfigs)->getAliasGenerator())->toBeNull();
+        expect((new ModelConfigs)->getExtra())->toBeNull();
     });
 
     it('rejects an unknown alias generator', function () {
