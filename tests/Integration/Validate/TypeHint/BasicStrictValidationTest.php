@@ -374,7 +374,11 @@ describe('type-hint validation (strict mode)', function () {
     });
 
     describe('type error message rendering', function () {
-        it('renders basic, nullable, class and enum hints', function (BaseModel $model, mixed $value, string $expected) {
+        it('renders basic, nullable, class and enum hints', function (
+            BaseModel $model,
+            mixed $value,
+            string $expected,
+        ) {
             try {
                 validate(['value' => $value], $model);
                 expect(false)->toBeTrue();
@@ -401,7 +405,7 @@ describe('type-hint validation (strict mode)', function () {
                 #[ModelConfigs(strict: true)]
                 class extends BaseModel {
                     public string|int|bool $value;
-                }, [], 'Must be boolean, integer or string'],
+                }, [], 'Must be integer, string or boolean'],
             'class type' => [new
                 #[ModelConfigs(strict: true)]
                 class extends BaseModel {

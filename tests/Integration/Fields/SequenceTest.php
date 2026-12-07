@@ -445,7 +445,10 @@ describe('Sequence enum element coercion', function () {
             public array $items;
         };
 
-        expect(validate(['items' => ['one', 'two']], $model)->items)->toBe([EnumStrTwoValues::One, EnumStrTwoValues::Two]);
+        expect(validate(['items' => ['one', 'two']], $model)->items)->toBe([
+            EnumStrTwoValues::One,
+            EnumStrTwoValues::Two,
+        ]);
     });
 
     it('rejects unknown backing values', function () {

@@ -208,7 +208,7 @@ final class ErrorMessages
         self::URL_PROTOCOL => 'Must be a URL using an allowed protocol: {expected}',
         self::URL_DOMAIN => 'Must be a URL on an allowed domain: {expected}',
         self::DOMAIN => 'Must be a valid domain name',
-        self::IP => 'Must be a valid IP address',
+        self::IP => 'Must be a valid {expected} address',
         self::IBAN => 'Must be a valid IBAN',
         self::ISBN => 'Must be a valid ISBN',
         self::CREDIT_CARD => 'Must be a valid credit card number',

@@ -48,7 +48,7 @@ describe('DateTime constraint constructor argument validation', function () {
         'UTC',
         null,
         new DateTimeZone('Europe/London'),
-        new DateTimeZone('UTC')
+        new DateTimeZone('UTC'),
     ]);
 
     it('accepts both arguments together', function () {

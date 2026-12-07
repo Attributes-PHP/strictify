@@ -60,6 +60,23 @@ final class Coercion
     }
 
     /**
+     * Writes the string a boolean or null stands for, for a string-only arm:
+     * true -> "true", false -> "false", null -> "". The engine's own weak
+     * coercion writes "1" and "", and rejects the null outright. Returns
+     * null when the value is neither, so the caller can fall back to the
+     * engine.
+     */
+    public static function stringArmRewrite(mixed $value): ?string
+    {
+        return match (true) {
+            $value === true => 'true',
+            $value === false => 'false',
+            $value === null => '',
+            default => null,
+        };
+    }
+
+    /**
      * Verifies a value against a basic type mask and coerces it to the
      * first acceptable type, mirroring zend_verify_scalar_type_hint().
      *

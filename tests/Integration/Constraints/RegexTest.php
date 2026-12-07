@@ -115,7 +115,7 @@ describe('Regex::patternError', function () {
         'empty pattern' => ['', 'the pattern is empty.'],
         'alphanumeric delimiter' => ['abc', 'the delimiter must not be alphanumeric, a backslash or whitespace.'],
         'backslash delimiter' => ['\\abc', 'the delimiter must not be alphanumeric, a backslash or whitespace.'],
-        'whitespace delimiter' => [" a/", 'the delimiter must not be alphanumeric, a backslash or whitespace.'],
+        'whitespace delimiter' => [' a/', 'the delimiter must not be alphanumeric, a backslash or whitespace.'],
         'missing closing delimiter' => ['/abc', 'no ending delimiter was found.'],
         'unknown modifier' => ['/a/z', "unknown modifier 'z'."],
         'duplicate modifier' => ['/a/ii', "duplicate modifier 'i'."],

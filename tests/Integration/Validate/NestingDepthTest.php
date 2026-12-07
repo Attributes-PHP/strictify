@@ -164,6 +164,8 @@ describe('MaxDepthException', function () {
     });
 
     it('propagates out of call() as the same class', function () {
-        expect(fn () => call(depth_target(...), ['node' => depth_payload(10)], maxDepth: 4))->toThrow(MaxDepthException::class);
+        expect(fn () => call(depth_target(...), ['node' => depth_payload(10)], maxDepth: 4))->toThrow(
+            MaxDepthException::class,
+        );
     });
 });

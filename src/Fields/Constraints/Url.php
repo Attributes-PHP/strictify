@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Fields\Constraints;
 
-use Attributes\Strictify\Fields\Field;
+use Attributes\Strictify\Fields\NativeConstraint;
 use Attributes\Strictify\Internal\ErrorMessages;
 use Attributes\Strictify\Internal\Value;
 
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_PARAMETER)]
-final readonly class Url implements Field
+final readonly class Url implements NativeConstraint
 {
     private const PATTERN = '~^[A-Za-z][A-Za-z0-9+.-]*:\\/\\/[^\\s]+$~';
 

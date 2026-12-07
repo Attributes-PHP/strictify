@@ -23,10 +23,10 @@ describe('CreditCard constraint', function () {
         '4111111111111111',
         '4111 1111 1111 1111',
         '4111-1111-1111-1111',
-        '378282246310005',   // amex, 15 digits
-        '6011111111111117',  // discover
-        '5500005555555559',  // mastercard
-        '444444444442',      // 12 digits: the shortest accepted length
+        '378282246310005', // amex, 15 digits
+        '6011111111111117', // discover
+        '5500005555555559', // mastercard
+        '444444444442', // 12 digits: the shortest accepted length
         '4444444444444444442', // 19 digits: the longest accepted length
     ]);
 
@@ -46,12 +46,12 @@ describe('CreditCard constraint', function () {
         '4111 1111 1111 1112',
         'abcd',
         42,
-        '4111111111111112',        // bad luhn
-        '411',                     // too short
-        '44444444440',             // Luhn-valid but 11 digits: below the minimum
-        str_repeat('4', 20),       // too long
-        '4111a11111111111',        // non-digit
+        '4111111111111112', // bad luhn
+        '411', // too short
+        '44444444440', // Luhn-valid but 11 digits: below the minimum
+        str_repeat('4', 20), // too long
+        '4111a11111111111', // non-digit
         '',
-        4111111111111111,
+        4_111_111_111_111_111,
     ]);
 });

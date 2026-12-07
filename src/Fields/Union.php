@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Attributes\Strictify\Fields;
 
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
+use Attributes\Strictify\Internal\Coercion;
 use Attributes\Strictify\Internal\Masks;
+use Attributes\Strictify\Internal\TypePlan;
 use Attributes\Strictify\Internal\Value;
 use Attributes\Strictify\Type;
 
@@ -51,12 +53,14 @@ final class Union implements Field
 
     /**
      * Validates a whole value against the arms when the Union is declared
-     * directly on a non-array property: exact type match per arm, never a
-     * coercion (the native type check already ran).
+     * directly on a non-array property: exact type match per arm, or — in
+     * loose mode — a coercion into the first arm of the declared order that
+     * takes the value, when the property's own hint accepts the coerced
+     * form. The value is rewritten in place on a successful coercion.
      *
      * @throws InvalidBaseModelException when the value is an array
      */
-    public function validateScalar(mixed $value): bool
+    public function validateScalar(mixed &$value, bool $strict = true, ?TypePlan $plan = null): bool
     {
         if (is_array($value)) {
             throw new InvalidBaseModelException(
@@ -70,7 +74,88 @@ final class Union implements Field
             }
         }
 
+        // Exact matches win over coercion whatever the arm order, so the
+        // coercion pass only runs once every arm has been tried as it is
+        if (!$strict) {
+            foreach ($this->of as $arm) {
+                [$coerced, $ok] = self::coerceArm($arm, $value);
+
+                if ($ok && self::propertyAccepts($plan, $coerced)) {
+                    $value = $coerced;
+
+                    return true;
+                }
+            }
+        }
+
         return false;
+    }
+
+    /**
+     * Loose-mode coercion for one arm, in the same int, float, string, bool
+     * order the type hints use.
+     *
+     * @return array{mixed, bool} the coerced value and whether the arm took it
+     */
+    private static function coerceArm(mixed $arm, mixed $value): array
+    {
+        $mask = is_int($arm) ? $arm : ($arm instanceof Type ? $arm->value : 0);
+
+        if ($mask === 0) {
+            return [$value, false];
+        }
+
+        $mask = self::normalizeMask($mask);
+
+        // A string-only arm takes the word for a boolean and the empty
+        // string for null
+        if (($mask & Masks::STRING) !== 0 && ($mask & (Masks::INT | Masks::FLOAT | Masks::BOOL)) === 0) {
+            $rewritten = Coercion::stringArmRewrite($value);
+
+            if ($rewritten !== null) {
+                return [$rewritten, true];
+            }
+        }
+
+        foreach ([Masks::INT, Masks::FLOAT, Masks::STRING] as $bit) {
+            if (($mask & $bit) === 0) {
+                continue;
+            }
+
+            $coerced = Coercion::verifyScalar($value, $bit, false);
+
+            if ($coerced !== null) {
+                return [$coerced, true];
+            }
+        }
+
+        if (($mask & Masks::BOOL) !== 0) {
+            $bool = Coercion::coerceBool($value);
+
+            if ($bool !== null) {
+                return [$bool, true];
+            }
+        }
+
+        return [$value, false];
+    }
+
+    /**
+     * Whether the property's own type hint takes the value: a coerced value
+     * that the hint rejects would fail the write instead of reporting a
+     * field error.
+     */
+    private static function propertyAccepts(?TypePlan $plan, mixed $value): bool
+    {
+        if ($plan === null || $plan->untyped || $plan->mixed) {
+            return true;
+        }
+
+        if ((Masks::of($value) & $plan->basicMask) !== 0) {
+            return true;
+        }
+
+        return is_object($value) && ($plan->classes !== [] || $plan->intersections !== []);
     }
 
     /**

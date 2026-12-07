@@ -50,11 +50,11 @@ describe('Url constraint', function () {
         '//no-scheme',
         'https://exa mple.com',
         42,
-        '1http://x',            // scheme must start with a letter
-        'http:/x',              // missing second slash
-        'http://',              // empty authority
+        '1http://x', // scheme must start with a letter
+        'http:/x', // missing second slash
+        'http://', // empty authority
         'https://',
-        'http://exa mple.com',  // whitespace
+        'http://exa mple.com', // whitespace
         '://x',
         '',
     ]);
@@ -144,9 +144,9 @@ describe('Url $domain restriction', function () {
         'ftp://user:pass@example.com/x',
         'https://user:secret@example.com:8443/path?q=1',
         'http://EXAMPLE.com',
-        'https://example.com?q=1',                        // query without a path
-        'https://example.com#f',                          // fragment without a path
-        'https://user:pass@example.com:8080/path?q=1#f',  // userinfo, port and fragment
+        'https://example.com?q=1', // query without a path
+        'https://example.com#f', // fragment without a path
+        'https://user:pass@example.com:8080/path?q=1#f', // userinfo, port and fragment
     ]);
 
     it('accepts any host in the declared array', function (string $value) {
@@ -207,10 +207,10 @@ describe('Url $domain restriction', function () {
         'https://world.example.com',
         'ftp://world.example.com',
         'ftp://user:pass@ftp.example.com/x',
-        'https://example.com.evil.com',      // the declared host as a prefix
-        'https://user:pw@other.com:8080/x',  // userinfo and port on another host
-        'https://other.com?q=1',             // query right after the authority
-        'https://other.com#f',               // fragment right after the authority
+        'https://example.com.evil.com', // the declared host as a prefix
+        'https://user:pw@other.com:8080/x', // userinfo and port on another host
+        'https://other.com?q=1', // query right after the authority
+        'https://other.com#f', // fragment right after the authority
     ]);
 });
 
@@ -293,7 +293,7 @@ describe('Url constructor arguments', function () {
         expect((new Url(protocol: ''))->argError())->toBe('$protocol must not be empty.');
         expect((new Url(protocol: []))->argError())->toBe('$protocol must declare at least one entry.');
         expect((new Url(domain: ['ok', '']))->argError())->toBe('$domain must not contain an empty string.');
-        expect((new Url())->argError())->toBeNull();
+        expect((new Url)->argError())->toBeNull();
     });
 
     it('defaults both to null and keeps them as given', function () {
@@ -314,28 +314,83 @@ describe('Url constructor arguments', function () {
             ->toBe(['example.com']);
     });
 
-    it('throws a TypeError for unsupported argument types', function (mixed $protocol, mixed $domain, string $errorMessage) {
+    it('throws a TypeError for unsupported argument types', function (
+        mixed $protocol,
+        mixed $domain,
+        string $errorMessage,
+    ) {
         expect(fn () => new Url($protocol, $domain))->toThrow(TypeError::class, $errorMessage);
     })->with([
         // Protocol
         'protocol int' => [42, null, 'Argument #1 ($protocol) must be of type array|string|null, int given'],
         'protocol bool' => [true, null, 'Argument #1 ($protocol) must be of type array|string|null, true given'],
-        'protocol object' => [new \stdClass, null, 'Argument #1 ($protocol) must be of type array|string|null, stdClass given'],
-        'protocol array with null' => [[null, 'https'], null, 'Argument #1 ($protocol) must contain only strings, null given'],
-        'protocol array with int' => [['https', 1], null, 'Argument #1 ($protocol) must contain only strings, int given'],
-        'protocol array with float' => [['https', 'http', 1.6], null, 'Argument #1 ($protocol) must contain only strings, float given'],
-        'protocol array with bool' => [['https', true], null, 'Argument #1 ($protocol) must contain only strings, true given'],
-        'protocol array with array' => [['https', ['ex.com']], null, 'Argument #1 ($protocol) must contain only strings, array given'],
-        'protocol array with object' => [[new \stdClass, 'https'], null, 'Argument #1 ($protocol) must contain only strings, stdClass given'],
+        'protocol object' => [
+            new \stdClass,
+            null,
+            'Argument #1 ($protocol) must be of type array|string|null, stdClass given',
+        ],
+        'protocol array with null' => [
+            [null, 'https'],
+            null,
+            'Argument #1 ($protocol) must contain only strings, null given',
+        ],
+        'protocol array with int' => [
+            ['https', 1],
+            null,
+            'Argument #1 ($protocol) must contain only strings, int given',
+        ],
+        'protocol array with float' => [
+            ['https', 'http', 1.6],
+            null,
+            'Argument #1 ($protocol) must contain only strings, float given',
+        ],
+        'protocol array with bool' => [
+            ['https', true],
+            null,
+            'Argument #1 ($protocol) must contain only strings, true given',
+        ],
+        'protocol array with array' => [
+            ['https', ['ex.com']],
+            null,
+            'Argument #1 ($protocol) must contain only strings, array given',
+        ],
+        'protocol array with object' => [
+            [new \stdClass, 'https'],
+            null,
+            'Argument #1 ($protocol) must contain only strings, stdClass given',
+        ],
         // Domain
         'domain int' => [null, 42, 'Argument #2 ($domain) must be of type array|string|null, int given'],
         'domain bool' => [null, false, 'Argument #2 ($domain) must be of type array|string|null, false given'],
-        'domain array with null' => [null, ['example.com', null], 'Argument #2 ($domain) must contain only strings, null given'],
-        'domain array with int' => [null, ['example.com', 1], 'Argument #2 ($domain) must contain only strings, int given'],
-        'domain array with float' => [null, ['example.com', 1.5], 'Argument #2 ($domain) must contain only strings, float given'],
-        'domain array with bool' => [null, ['example.com', false], 'Argument #2 ($domain) must contain only strings, false given'],
-        'domain array with array' => [null, ['example.com', ['hey.com']], 'Argument #2 ($domain) must contain only strings, array given'],
-        'domain array with object' => [null, ['example.com', new \stdClass], 'Argument #2 ($domain) must contain only strings, stdClass given'],
-
+        'domain array with null' => [
+            null,
+            ['example.com', null],
+            'Argument #2 ($domain) must contain only strings, null given',
+        ],
+        'domain array with int' => [
+            null,
+            ['example.com', 1],
+            'Argument #2 ($domain) must contain only strings, int given',
+        ],
+        'domain array with float' => [
+            null,
+            ['example.com', 1.5],
+            'Argument #2 ($domain) must contain only strings, float given',
+        ],
+        'domain array with bool' => [
+            null,
+            ['example.com', false],
+            'Argument #2 ($domain) must contain only strings, false given',
+        ],
+        'domain array with array' => [
+            null,
+            ['example.com', ['hey.com']],
+            'Argument #2 ($domain) must contain only strings, array given',
+        ],
+        'domain array with object' => [
+            null,
+            ['example.com', new \stdClass],
+            'Argument #2 ($domain) must contain only strings, stdClass given',
+        ],
     ]);
 });

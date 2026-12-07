@@ -136,8 +136,8 @@ final class Caller
     /**
      * The model instance for a BaseModel parameter: the params entry named
      * after it, the next positional params entry, or a dependency named after
-     * it, each used as the raw data. No source at all hydrates an empty
-     * payload, so the missing fields are reported the way validate() does.
+     * it, each used as the raw data. No source at all reports the same type
+     * error as a source that is not an array.
      *
      * @param  array<string|int, mixed>  $params
      * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
@@ -209,8 +209,7 @@ final class Caller
     /**
      * The raw data of a model parameter: the params entry named after it, the
      * next positional params entry, or a dependency named after it. No source
-     * at all is an empty payload, so the missing fields are reported the way
-     * validate() does.
+     * at all is null, so the parameter reports its own type error.
      *
      * @param  array<string|int, mixed>  $params
      * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
@@ -232,12 +231,12 @@ final class Caller
         }
 
         if ($name === null) {
-            return [];
+            return null;
         }
 
         $dependency = self::namedDependency($dependencies, $name);
 
-        return $dependency === null ? [] : $dependency['value'];
+        return $dependency === null ? null : $dependency['value'];
     }
 
     /**

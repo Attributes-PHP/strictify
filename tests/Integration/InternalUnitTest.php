@@ -11,6 +11,20 @@ use Attributes\Strictify\Internal\Value;
 use stdClass;
 use Stringable;
 
+/*
+ * CaseConvert, Value, Masks and Coercion are pure-PHP helpers: the extension
+ * implements the same logic in C. The guard runs before the describes, whose
+ * datasets dereference Masks::* constants at collection time, where a
+ * per-test ->skip() would come too late.
+ */
+if (extension_loaded('attributes-strictify')) {
+    it('has no extension-side Internal helpers', function () {})->skip(
+        'The Internal helpers are not part of the extension API, only of the pure-PHP library',
+    );
+
+    return;
+}
+
 describe('CaseConvert', function () {
     it('converts to pascal case', function (string $input, string $expected) {
         expect(CaseConvert::pascal($input))->toBe($expected);
@@ -18,38 +32,38 @@ describe('CaseConvert', function () {
         ['user_name', 'UserName'],
         ['user-name', 'UserName'],
         ['user name', 'UserName'],
-        ['userName', 'UserName'],
-        ['username', 'Username'],
-        ['', ''],
+        ['userName',  'UserName'],
+        ['username',  'Username'],
+        ['',          ''],
     ]);
 
     it('converts to camel case', function (string $input, string $expected) {
         expect(CaseConvert::camel($input))->toBe($expected);
     })->with([
         ['user_name', 'userName'],
-        ['UserName', 'userName'],
+        ['UserName',  'userName'],
         ['USER-NAME', 'uSERNAME'],
-        ['', ''],
+        ['',          ''],
     ]);
 
     it('converts to snake case', function (string $input, string $expected) {
         expect(CaseConvert::snake($input))->toBe($expected);
     })->with([
-        ['userName', 'user_name'],
-        ['UserName', 'user_name'],
-        ['user-name', 'user_name'],
-        ['user name', 'user_name'],
-        ['username', 'username'],
+        ['userName',    'user_name'],
+        ['UserName',    'user_name'],
+        ['user-name',   'user_name'],
+        ['user name',   'user_name'],
+        ['username',    'username'],
         ['HTTPRequest', 'h_t_t_p_request'],
     ]);
 
     it('converts to kebab case', function (string $input, string $expected) {
         expect(CaseConvert::kebab($input))->toBe($expected);
     })->with([
-        ['userName', 'user-name'],
+        ['userName',  'user-name'],
         ['user_name', 'user-name'],
         ['user name', 'user-name'],
-        ['username', 'username'],
+        ['username',  'username'],
     ]);
 });
 
@@ -108,10 +122,10 @@ describe('Value::isResolvableClassName', function () {
     it('detects loadable class names', function (string $name, bool $expected) {
         expect(Value::isResolvableClassName($name))->toBe($expected);
     })->with([
-        [stdClass::class, true],
+        [stdClass::class,   true],
         [Stringable::class, true],
         ['No\\Such\\Class', false],
-        ['', false],
+        ['',                false],
     ]);
 });
 
@@ -119,15 +133,15 @@ describe('Masks', function () {
     it('maps type names to masks', function (string $name, int $mask) {
         expect(Masks::forName($name))->toBe($mask);
     })->with([
-        ['bool', Masks::BOOL],
-        ['int', Masks::INT],
-        ['float', Masks::FLOAT],
-        ['string', Masks::STRING],
-        ['array', Masks::ARRAY],
-        ['object', Masks::OBJECT],
-        ['null', Masks::NULL],
-        ['false', Masks::FALSE],
-        ['true', Masks::TRUE],
+        ['bool',     Masks::BOOL],
+        ['int',      Masks::INT],
+        ['float',    Masks::FLOAT],
+        ['string',   Masks::STRING],
+        ['array',    Masks::ARRAY],
+        ['object',   Masks::OBJECT],
+        ['null',     Masks::NULL],
+        ['false',    Masks::FALSE],
+        ['true',     Masks::TRUE],
         ['callable', 0],
     ]);
 
@@ -177,7 +191,11 @@ describe('Coercion::coerceBool', function () {
 });
 
 describe('Coercion::verifyScalar', function () {
-    it('coerces in loose mode preferring int over float over string', function (mixed $value, int $mask, mixed $expected) {
+    it('coerces in loose mode preferring int over float over string', function (
+        mixed $value,
+        int $mask,
+        mixed $expected,
+    ) {
         expect(Coercion::verifyScalar($value, $mask, false))->toBe($expected);
     })->with([
         [42, Masks::INT, 42],
@@ -194,19 +212,19 @@ describe('Coercion::verifyScalar', function () {
         ['1.5', Masks::FLOAT, 1.5],
         ['abc', Masks::STRING, 'abc'],
         ['abc', Masks::INT, null],
-        [1.5, Masks::INT, 1],  // engine weak float->int conversion (with deprecation)
+        [1.5, Masks::INT, 1], // engine weak float->int conversion (with deprecation)
         [[], Masks::INT, null],
     ]);
 
     it('accepts only exact types in strict mode', function (mixed $value, int $mask, mixed $expected) {
         expect(Coercion::verifyScalar($value, $mask, true))->toBe($expected);
     })->with([
-        [42, Masks::INT, 42],
-        [42, Masks::FLOAT, 42.0],
-        ['42', Masks::INT, null],
+        [42,   Masks::INT,    42],
+        [42,   Masks::FLOAT,  42.0],
+        ['42', Masks::INT,    null],
         ['42', Masks::STRING, '42'],
-        [1.5, Masks::FLOAT, 1.5],
-        [true, Masks::BOOL, true],
-        [true, Masks::INT, null],
+        [1.5,  Masks::FLOAT,  1.5],
+        [true, Masks::BOOL,   true],
+        [true, Masks::INT,    null],
     ]);
 });

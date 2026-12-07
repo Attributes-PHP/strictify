@@ -36,13 +36,15 @@ final class Masks
     public const ALL_BITS = 268_435_964;
 
     /**
-     * The basic type names in mask order, used for "Must be" messages.
+     * The basic type names in the loose-mode coercion order (int, float,
+     * string, bool), used for "Must be" messages; the types that are never
+     * coerced follow.
      */
     public const BASIC_NAMES = [
-        [self::BOOL, 'boolean'],
         [self::INT, 'integer'],
         [self::FLOAT, 'float'],
         [self::STRING, 'string'],
+        [self::BOOL, 'boolean'],
         [self::ARRAY, 'array'],
         [self::OBJECT, 'object'],
         [self::NULL, 'null'],
