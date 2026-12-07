@@ -304,7 +304,7 @@ describe('type-hint validation (loose mode)', function () {
         it('rejects floats outside the engine int range', function (float $value) {
             expect(Coercion::verifyScalar($value, Masks::INT, false))->toBeNull();
         })->with([
-            [9.223372036854776E+18], // 2^63, out of range
+            [9.223_372_036_854_776E+18], // 2^63, out of range
             [-9.5E+18],
             [INF],
             [NAN],
@@ -314,7 +314,7 @@ describe('type-hint validation (loose mode)', function () {
         );
 
         it('accepts the largest in-range float as int', function () {
-            expect(Coercion::verifyScalar(9.0E+18, Masks::INT, false))->toBe(9000000000000000000);
+            expect(Coercion::verifyScalar(9.0E+18, Masks::INT, false))->toBe(9_000_000_000_000_000_000);
         })->skip(
             extension_loaded('attributes-strictify'),
             'Coercion is not part of the extension API, only of the pure-PHP library',

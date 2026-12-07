@@ -1,17 +1,59 @@
-#:schema vendor/carthage-software/mago/schema.json
+#:schema https://mago.carthage.software/1.50.0/schema.json
+# Welcome to Mago!
+# For full documentation, see https://mago.carthage.software/1.50.0/en/tools/overview/
 version = "1"
-php-version = "8.3"
+php-version = "8.3.0"
 
 [source]
-paths = ["src"]
-excludes = ["vendor/**"]
+workspace = "."
+paths = ["tests/Integration/"]
+includes = ["vendor"]
+# Uses PHP 8.4 property-hook syntax while the project targets 8.3+
+excludes = ["tests/Integration/PropertyHooks/hooks.php"]
 
-# Maintainability metrics and opinionated style rules are disabled: this is a
-# validation engine whose branchy code intentionally trips them.
+[source.glob]
+literal-separator = true
+
+[formatter]
+preset = "pint"
+preserve-breaking-member-access-chain = true
+preserve-breaking-member-access-chain-first-method-on-same-line = true
+preserve-breaking-argument-list = true
+preserve-breaking-array-like = true
+preserve-breaking-parameter-list = true
+preserve-breaking-attribute-list = true
+preserve-breaking-conditional-expression = true
+preserve-breaking-condition-expression = true
+preserve-redundant-logical-binary-expression-parentheses = true
+
+[linter]
+integrations = ["pest"]
+
 [linter.rules]
-cyclomatic-complexity = { enabled = false }
-kan-defect = { enabled = false }
-excessive-parameter-list = { enabled = false }
-too-many-methods = { enabled = false }
-too-many-properties = { enabled = false }
-no-error-control-operator = { enabled = false }
+ambiguous-function-call = { enabled = false }
+literal-named-argument = { enabled = false }
+halstead = { enabled = false }
+single-class-per-file = { enabled = false }
+file-name = { enabled = false }
+# The error-message fixtures declare one property per catalog key, so their
+# count is data, not design bloat.
+too-many-properties = { threshold = 50 }
+
+[analyzer]
+plugins = []
+find-unused-definitions = true
+find-unused-expressions = false
+analyze-dead-code = false
+memoize-properties = true
+allow-possibly-undefined-array-keys = true
+check-throws = false
+unchecked-exceptions = ["Error", "LogicException"]
+unchecked-exception-classes = []
+check-missing-override = false
+find-unused-parameters = false
+strict-list-index-checks = false
+strict-array-index-existence = false
+allow-array-truthy-operand = false
+no-boolean-literal-comparison = false
+check-missing-type-hints = false
+register-super-globals = true
