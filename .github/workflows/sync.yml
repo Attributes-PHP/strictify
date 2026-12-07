@@ -1,0 +1,75 @@
+name: Sync
+
+on:
+  # only new PRs cut from a sync/ext-vX.X.X branch, which are opened to bring the
+  # pure-PHP port back in line with a Strictify Extension release
+  pull_request:
+    types: [ opened ]
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  integration-parity:
+    name: Integration tests parity with strictify-ext
+    if: startsWith(github.head_ref, 'sync/ext-v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve strictify-ext reference
+        id: ref
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          version="${HEAD_REF#sync/ext-}"
+          if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$HEAD_REF' does not look like sync/ext-vX.X.X"
+            exit 1
+          fi
+
+          # compare against the matching extension release, or the default
+          # branch when that release has not been tagged yet
+          ref="main"
+          if git ls-remote --exit-code --tags https://github.com/Attributes-PHP/strictify-ext.git "refs/tags/$version" >/dev/null 2>&1; then
+            ref="$version"
+          fi
+
+          echo "Comparing tests/Integration against strictify-ext@$ref (branch '$HEAD_REF')"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Checkout strictify-ext
+        uses: actions/checkout@v7
+        with:
+          repository: Attributes-PHP/strictify-ext
+          ref: ${{ steps.ref.outputs.ref }}
+          path: .strictify-ext
+
+      - name: Diff tests/Integration
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          rc=0
+          diff -ru ".strictify-ext/tests/Integration" "tests/Integration" > integration.diff || rc=$?
+
+          if [ "$rc" -eq 0 ]; then
+            echo "tests/Integration is identical to strictify-ext@$REF."
+            exit 0
+          fi
+          if [ "$rc" -ne 1 ]; then
+            echo "::error::diff exited with $rc"
+            exit "$rc"
+          fi
+
+          cat integration.diff
+          {
+            echo "### Integration tests differ from \`strictify-ext@$REF\`"
+            echo
+            echo '```diff'
+            head -c 60000 integration.diff
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Integration tests differ::tests/Integration differs from strictify-ext@$REF; see the job summary for the full diff"
