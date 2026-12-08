@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### `Depends` marker attribute
+
+`Attributes\Strictify\Depends`: a marker attribute for functions and methods. It takes no arguments. `call()` reads it to decide whether a dependency holding a closure is a factory. Declaring it on any other target is a compile-time error.
+
+```php
+#[Depends]
+function registerUser(): void {}
+
+class Handler
+{
+    #[Depends]
+    public function handle(): void {}
+}
+```
+
 ### Intersection hints in error messages
 
 A native intersection hint used to report itself as `mixed`:
@@ -67,13 +82,30 @@ new Min(5) instanceof BaseConstraint;   // true
   // ValidationException: ['user' => ['Must be Attributes\Strictify\Tests\Integration\User']]
   ```
 
-- A dependency holding a closure is a factory: `call()` invokes it and injects the result. Any other dependency value is injected as it is.
+- A dependency holding a closure tagged `#[Depends]` is a factory: `call()` invokes it and injects the result. A closure without the marker is injected as the value itself, so a callable can be a dependency value.
 
   ```php
-  call('registerUser', [['name' => 'Andre']], ['id' => static fn (): int => 20]);
+  call('registerUser', [['name' => 'Andre']], ['id' => #[Depends] static fn (): int => 20]); // $id = 20
+  call('subscribe', [['email' => 'a@b.c']], ['notifier' => static fn (): int => 20]);         // $notifier = the Closure
   ```
 
 - A declared default fills a skipped parameter, and the arguments after it are passed by name. A variadic target receives the leftover positional entries of `$params` first, then those of `$dependencies`.
+
+- `call()` honours `#[Alias]` on a parameter. The parameter reads its `$params` entry under the alias name. Its errors are reported under the alias too, for models and dependencies alike. **BC note:** an aliased parameter no longer answers to its own name. Model errors carry their field name as a prefix again, so `{"age": [...]}` becomes `{"user.age": [...]}`.
+
+  ```php
+  call('contact', ['form' => ['email' => 'andre@example.com']]);   // #[Alias('form')] Contact $contactUsData
+  // ValidationException: ['form.email' => ['Must be ...']]
+  ```
+
+- A parameter whose type hint names a class that does not exist is reported as a field error. Such a hint can never be satisfied. The engine used to fail inside the call, on a library line.
+
+  ```php
+  call('contact', ['form' => ['email' => 'andre@example.com']]);
+  // ValidationException: ['form' => ['The type hint class Unknown of parameter $contactUsData of contact() does not exist.']]
+  ```
+
+- `call()` hydrates a model parameter whose class the run has not loaded yet. The hint resolves with autoloading, so a model reached only through the classmap still fills in.
 
 ### `ModelConfigs` constructor
 
