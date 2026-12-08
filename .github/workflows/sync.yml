@@ -87,9 +87,21 @@ jobs:
       pull-requests: write
 
     steps:
+      # the merge must be authored by a token that is not GITHUB_TOKEN: runs
+      # triggered by GITHUB_TOKEN never start a workflow, so a GITHUB_TOKEN
+      # merge would push to main without ever firing release.yml
+      - name: Check the merge token
+        env:
+          TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Missing secret SYNC_TOKEN. Create a fine-grained token with 'Contents: read and write' and 'Pull requests: read and write', then store it as the repository secret SYNC_TOKEN."
+            exit 1
+          fi
+
       - name: Enable auto-merge
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: gh pr merge "$PR" --auto --squash

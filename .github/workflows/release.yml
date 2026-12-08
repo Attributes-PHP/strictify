@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  # a sync/ext-vX.X.X merge lands on main: tag that commit vX.X.X and publish the
+  # notes of the matching strictify-ext release. the merge in sync.yml is done
+  # with SYNC_TOKEN, otherwise this push would never start a run
+  push:
+    branches: [ "main" ]
+  # manual backfill, e.g. for a merge whose release was missed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release the merged sync version
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve the sync PR behind this commit
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # a merged PR stays attached to the commit it produced, which says
+          # which branch the commit came from; a direct push matches nothing
+          head_ref="$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null) | .head.ref] | .[0] // ""')"
+
+          if [[ "$head_ref" != sync/ext-v* ]]; then
+            echo "'$SHA' did not come from a sync/ext-vX.X.X branch (head ref '${head_ref:-none}'); nothing to release."
+            exit 0
+          fi
+
+          version="${head_ref#sync/ext-}"
+          if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$head_ref' does not look like sync/ext-vX.X.X"
+            exit 1
+          fi
+
+          echo "Releasing $version from '$head_ref' at $SHA"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Tag and publish
+        if: steps.sync.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          VERSION: ${{ steps.sync.outputs.version }}
+        run: |
+          if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" >/dev/null 2>&1; then
+            echo "Tag $VERSION already exists; nothing to release."
+            exit 0
+          fi
+
+          # the description is copied verbatim from the release this port syncs with
+          if ! gh release view "$VERSION" --repo Attributes-PHP/strictify-ext --json body --jq .body > notes.md; then
+            echo "::error::Attributes-PHP/strictify-ext has no release $VERSION to copy the description from"
+            exit 1
+          fi
+
+          {
+            echo "### Copying the description of Attributes-PHP/strictify-ext@$VERSION"
+            echo
+            cat notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          gh release create "$VERSION" \
+            --repo "$GH_REPO" \
+            --target "$SHA" \
+            --title "$VERSION" \
+            --notes-file notes.md
