@@ -34,5 +34,5 @@ jobs:
       - name: Install PHP dependencies
         run: composer update --prefer-stable --no-interaction --no-progress --ansi
 
-      - name: Run mutation testing (min MSI 90)
+      - name: Run mutation testing (min MSI 85)
         run: composer run-script test:mutate
