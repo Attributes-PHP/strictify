@@ -1,11 +1,15 @@
 name: Mutation
 
 on:
-  # push on any branch (incl. PR branches), so feature branches get CI
-  # even where pull_request events are not delivered
+  # a push to main is a merge landing there; PR branches are validated through
+  # pull_request instead. subscribing to both re-ran every PR push twice, and
+  # tag pushes re-tested a commit main had already tested
   push:
+    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # manual run, for a branch that has no pull request yet
+  workflow_dispatch:
 
 permissions:
   contents: read
