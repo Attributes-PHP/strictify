@@ -1,7 +1,7 @@
 {
     "name": "attributes-php/strictify",
     "type": "library",
-    "description": "Pydantic-inspired PHP library for validating data via type hints at lightning speed",
+    "description": "Type-hint validation library for PHP",
     "keywords": [
         "strictify",
         "fast",
