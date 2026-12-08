@@ -37,9 +37,14 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
  * params entry, or from a dependency named after it, through the same engine
  * validate() uses. Every other parameter takes a params entry named after
  * it, the next positional params entry, a dependency named after it, or the
- * next positional dependency. $dependencies may be a plain array or any
- * ArrayAccess container; keys no parameter asks for are ignored, and a
- * dependency holding a closure is called and its result injected.
+ * next positional dependency. A parameter carrying #[Fields\Alias] reads its
+ * entries and reports its errors under the alias name instead, and model
+ * errors carry that field name as their path prefix. A parameter whose type
+ * hint names a class that does not exist is reported as a field error.
+ * $dependencies may be a plain array or any ArrayAccess container; keys no
+ * parameter asks for are ignored, and a dependency holding a closure tagged
+ * #[Depends] is a factory: it is called and its result injected, while any
+ * other value, an untagged closure included, is injected as it is.
  *
  * $maxDepth applies to the validation of the model arguments (default 512).
  *

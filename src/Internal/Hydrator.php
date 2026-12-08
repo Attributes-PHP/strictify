@@ -38,11 +38,13 @@ final class Hydrator
 
     /**
      * Validates a raw data array against the model's type hints and
-     * attributes, populates the model and runs its hooks.
+     * attributes, populates the model and runs its hooks. $parentPath is the
+     * field path the model sits under, so its errors carry that prefix; null
+     * when the model is the root.
      *
      * @throws ValidationException when any field fails validation
      */
-    public static function hydrate(array $rawData, BaseModel $model): BaseModel
+    public static function hydrate(array $rawData, BaseModel $model, ?string $parentPath = null): BaseModel
     {
         $class = $model::class;
         $configs = ResolvedConfigs::resolve($class);
@@ -62,7 +64,7 @@ final class Hydrator
 
         $errors = [];
 
-        if (!self::validateModel($rawData, $model, $configs, $errors, null)) {
+        if (!self::validateModel($rawData, $model, $configs, $errors, $parentPath)) {
             throw new ValidationException($errors);
         }
 
