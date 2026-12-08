@@ -73,3 +73,23 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::warning title=Integration tests differ::tests/Integration differs from strictify-ext@$REF; see the job summary for the full diff"
+
+  # arms GitHub's native auto-merge, so the PR lands on its own as soon as the
+  # required status checks of the 'main' branch protection pass. the checks are
+  # whatever protection marks required: this job only turns auto-merge on, it
+  # never waits for CI itself
+  auto-merge:
+    name: Enable auto-merge
+    if: startsWith(github.head_ref, 'sync/ext-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Enable auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr merge "$PR" --auto --squash
