@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Missing hint classes in every type-hint shape
+
+A union, intersection or DNF type hint reports every class arm that does not exist. The parameter fails before the callable runs, instead of passing the raw payload and letting the engine raise a `TypeError` on a library line. A nullable hint still accepts `null` and reports the missing class only for a non-null value.
+
+```php
+function contact(UnknownA|UnknownB $contactUsData): void {}
+
+call('contact', [['email' => 'andre@example.com']]);
+// ValidationException: ['contactUsData' => [
+//     'The type hint class UnknownA of parameter $contactUsData of contact() does not exist.',
+//     'The type hint class UnknownB of parameter $contactUsData of contact() does not exist.',
+// ]]
+```
+
+### Union hint with one `BaseModel` arm
+
+A union type hint with exactly one `BaseModel` arm hydrates it: an array payload fills that model, like a plain model parameter. A payload that belongs to another arm is passed through untouched.
+
+```php
+function contact(Contact|Unknown $contactUsData): string { return $contactUsData->email; }
+
+call('contact', [['email' => 'andre@example.com']]); // andre@example.com
+```
+
 ### `Depends` marker attribute
 
 `Attributes\Strictify\Depends`: a marker attribute for functions and methods. It takes no arguments. `call()` reads it to decide whether a dependency holding a closure is a factory. Declaring it on any other target is a compile-time error.

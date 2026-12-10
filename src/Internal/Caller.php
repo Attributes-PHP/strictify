@@ -14,9 +14,10 @@ use Attributes\Strictify\Fields\Alias;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
+use ReflectionIntersectionType;
 use ReflectionMethod;
-use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionUnionType;
 
 /**
  * Calls a callable, resolving each parameter from the params array first and
@@ -31,7 +32,11 @@ use ReflectionParameter;
  * A parameter carrying #[Alias] reads its entries and reports its errors under
  * the alias name instead of its own. A parameter whose type hint names a
  * class that does not exist can never be satisfied and is reported as a field
- * error. Keys of the dependencies source that no parameter asks for are
+ * error, one message per missing class arm of a union, intersection or DNF
+ * hint; a nullable hint still accepts null and reports them only for a
+ * non-null value. A union hint with exactly one BaseModel arm hydrates that
+ * model from an array payload and passes any other payload through untouched.
+ * Keys of the dependencies source that no parameter asks for are
  * ignored, and a dependency holding a closure tagged #[Depends] is a factory:
  * it is called and its result is injected; any other value, an untagged
  * closure included, is injected as it is.
@@ -64,33 +69,38 @@ final class Caller
             $name = $isInternal ? null : $parameter->getName();
             $fieldName = $name;
 
+            $hint = null;
+
             if (!$isInternal) {
                 // The #[Alias] name when the parameter carries one, its own
                 // name otherwise: the field name it reads its payload from and
                 // the prefix of its error paths.
                 $fieldName = self::fieldName($parameter, $name, $reflection);
 
-                $hint = self::hintClass($parameter);
+                $hint = self::resolveHint($parameter);
 
-                if ($hint !== null && !self::hintExists($hint) && !$parameter->allowsNull()) {
-                    self::throwMissingClass($parameter, $fieldName, $hint, $reflection);
+                if ($hint['unsatisfiable'] && !$hint['nullable']) {
+                    self::throwMissingClasses($parameter, $fieldName, $hint['missing'], $reflection);
                 }
 
-                if ($hint !== null && is_subclass_of($hint, BaseModel::class)) {
-                    $arguments = self::append(
-                        $arguments,
-                        self::modelArgument($hint, $fieldName, $params, $dependencies, $paramsCursor),
-                        $parameter,
-                        $gap,
-                    );
+                if ($hint['model'] !== null) {
+                    $modelArgument = self::modelArgument($hint['model'], $hint['fromUnion'], $fieldName, $params, $dependencies, $paramsCursor);
 
-                    continue;
+                    if ($modelArgument !== null) {
+                        $arguments = self::append($arguments, $modelArgument['value'], $parameter, $gap);
+
+                        continue;
+                    }
                 }
             }
 
             $argument = self::parameterArgument($fieldName, $params, $dependencies, $paramsCursor, $dependenciesCursor);
 
             if ($argument !== null) {
+                if ($hint !== null && $hint['unsatisfiable'] && $argument['value'] !== null) {
+                    self::throwMissingClasses($parameter, $fieldName, $hint['missing'], $reflection);
+                }
+
                 $arguments = self::append($arguments, $argument['value'], $parameter, $gap);
 
                 continue;
@@ -177,20 +187,145 @@ final class Caller
     }
 
     /**
-     * The class named by a single class-typed parameter, with `self` and
-     * `parent` resolved against the declaring scope, or null when the
-     * parameter has no single class type.
+     * Resolves the class arms of a userland parameter type hint before any
+     * value is looked up: the model to hydrate and the class names that do
+     * not exist.
+     *
+     * A hint no non-null value can satisfy is reported instead of passing
+     * the raw payload to the callable, which would only make the engine
+     * raise a TypeError that points at library internals. A nullable hint
+     * still accepts null, so its missing classes are reported only once a
+     * non-null value is chosen.
+     *
+     * @return array{model: ?string, fromUnion: bool, missing: list<string>, unsatisfiable: bool, nullable: bool}
      */
-    private static function hintClass(ReflectionParameter $parameter): ?string
+    private static function resolveHint(ReflectionParameter $parameter): array
     {
+        $hint = [
+            'model' => null,
+            'fromUnion' => false,
+            'missing' => [],
+            'unsatisfiable' => false,
+            'nullable' => false,
+        ];
+
         $type = $parameter->getType();
 
-        if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
-            return null;
+        if ($type === null) {
+            return $hint;
         }
 
-        $name = ltrim($type->getName(), '\\');
+        $hint['nullable'] = $type->allowsNull();
 
+        if ($type instanceof ReflectionUnionType || $type instanceof ReflectionIntersectionType) {
+            $arms = $type->getTypes();
+            $intersection = $type instanceof ReflectionIntersectionType;
+
+            $satisfiable = false;
+            $missing = [];
+
+            foreach ($arms as $arm) {
+                if ($arm instanceof ReflectionIntersectionType) {
+                    // Every member of an intersection must resolve: the value
+                    // has to be an instance of all of them.
+                    $armSatisfiable = true;
+
+                    foreach ($arm->getTypes() as $member) {
+                        if (self::resolveHintClass($parameter, $member->getName()) !== null) {
+                            continue;
+                        }
+
+                        $armSatisfiable = false;
+                        $missing[] = $member->getName();
+                    }
+
+                    if ($armSatisfiable) {
+                        $satisfiable = true;
+                    }
+
+                    continue;
+                }
+
+                if ($arm->isBuiltin()) {
+                    // A null arm accepts no non-null value
+                    if ($arm->getName() !== 'null') {
+                        $satisfiable = true;
+                    }
+
+                    continue;
+                }
+
+                if (self::resolveHintClass($parameter, $arm->getName()) !== null) {
+                    $satisfiable = true;
+                } else {
+                    $missing[] = $arm->getName();
+                }
+            }
+
+            if ($satisfiable) {
+                if (!$intersection) {
+                    // The only BaseModel arm of a union: an array payload
+                    // then hydrates one model without ambiguity.
+                    $model = null;
+                    $models = 0;
+
+                    foreach ($arms as $arm) {
+                        if ($arm instanceof ReflectionIntersectionType || $arm->isBuiltin()) {
+                            continue;
+                        }
+
+                        $class = self::resolveHintClass($parameter, $arm->getName());
+
+                        if ($class !== null && is_subclass_of($class, BaseModel::class)) {
+                            $model = $class;
+                            $models++;
+                        }
+                    }
+
+                    if ($models === 1) {
+                        $hint['model'] = $model;
+                        $hint['fromUnion'] = true;
+                    }
+                }
+
+                return $hint;
+            }
+
+            $hint['missing'] = $missing;
+            $hint['unsatisfiable'] = true;
+
+            return $hint;
+        }
+
+        if ($type->isBuiltin()) {
+            return $hint;
+        }
+
+        $name = $type->getName();
+        $class = self::resolveHintClass($parameter, $name);
+
+        if ($class !== null) {
+            if (is_subclass_of($class, BaseModel::class)) {
+                $hint['model'] = $class;
+            }
+
+            return $hint;
+        }
+
+        $hint['missing'] = [$name];
+        $hint['unsatisfiable'] = true;
+
+        return $hint;
+    }
+
+    /**
+     * Resolves a hint class name the way the engine resolves a type hint:
+     * `self` and `parent` against the declaring scope, every other name with
+     * autoloading, so a model the run has not loaded yet still resolves.
+     * Returns null when the name does not resolve.
+     */
+    private static function resolveHintClass(ReflectionParameter $parameter, string $name): ?string
+    {
         if (strcasecmp($name, 'self') === 0) {
             return $parameter->getDeclaringClass()?->getName();
         }
@@ -199,7 +334,9 @@ final class Caller
             return $parameter->getDeclaringClass()?->getParentClass()?->getName();
         }
 
-        return $name;
+        $name = ltrim($name, '\\');
+
+        return self::hintExists($name) ? $name : null;
     }
 
     /**
@@ -212,37 +349,44 @@ final class Caller
     }
 
     /**
-     * Reports a parameter whose type hint names a class that does not exist:
-     * no value can satisfy such a hint, so the parameter fails like any other
-     * field instead of reaching the callable.
+     * Reports the class names of a parameter whose type hint no non-null
+     * value can satisfy, one message each: no value can satisfy such a hint,
+     * so the parameter fails like any other field instead of reaching the
+     * callable and making the engine raise a TypeError that points at
+     * library internals.
      *
+     * @param  list<string>  $classes
      * @throws ValidationException always
      */
-    private static function throwMissingClass(
+    private static function throwMissingClasses(
         ReflectionParameter $parameter,
         ?string $fieldName,
-        string $class,
+        array $classes,
         ReflectionFunctionAbstract $reflection,
     ): never {
         // A #[\\SensitiveParameter] parameter is reported positionally: the
         // named message would disclose the parameter name in the error.
-        if (!self::isSensitiveParameter($parameter)) {
-            $message = sprintf(
-                'The type hint class %s of parameter $%s of %s() does not exist.',
-                $class,
-                $parameter->getName(),
-                $reflection->getName(),
-            );
-        } else {
-            $message = sprintf(
-                'The type hint class %s of parameter %d of %s() does not exist.',
-                $class,
-                $parameter->getPosition() + 1,
-                $reflection->getName(),
-            );
+        $named = !self::isSensitiveParameter($parameter);
+
+        $messages = [];
+
+        foreach ($classes as $class) {
+            $messages[] = $named
+                ? sprintf(
+                    'The type hint class %s of parameter $%s of %s() does not exist.',
+                    $class,
+                    $parameter->getName(),
+                    $reflection->getName(),
+                )
+                : sprintf(
+                    'The type hint class %s of parameter %d of %s() does not exist.',
+                    $class,
+                    $parameter->getPosition() + 1,
+                    $reflection->getName(),
+                );
         }
 
-        throw new ValidationException([$fieldName ?? $class => [$message]]);
+        throw new ValidationException([$fieldName ?? $classes[0] => $messages]);
     }
 
     /**
@@ -266,26 +410,50 @@ final class Caller
     }
 
     /**
-     * The model instance for a BaseModel parameter: the params entry named
-     * after its field, the next positional params entry, or a dependency named
-     * after its field, each used as the raw data. No source at all reports the
-     * same type error as a source that is not an array. Hydration errors carry
-     * the field name as their path prefix.
+     * The argument a BaseModel parameter takes: the params entry named after
+     * its field, the next positional params entry, or a dependency named after
+     * its field, each used as the raw data. No source at all reports the same
+     * type error as a source that is not an array. Hydration errors carry the
+     * field name as their path prefix.
+     *
+     * A model that is one arm of a union hint leaves a missing payload and a
+     * non-array payload to the generic parameter path: another arm of the
+     * hint may accept them, so they are passed through untouched.
      *
      * @param  array<string|int, mixed>  $params
      * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     * @return array{value: mixed}|null the argument when the model took it, null when a union arm left it to the generic path
      */
     private static function modelArgument(
         string $modelClass,
+        bool $fromUnion,
         ?string $fieldName,
         array $params,
         array|ArrayAccess $dependencies,
         int &$paramsCursor,
-    ): BaseModel {
-        $rawData = self::modelRawData($fieldName, $params, $dependencies, $paramsCursor);
+    ): ?array {
+        $raw = self::modelRawData($fieldName, $params, $dependencies, $paramsCursor);
+
+        if ($raw === null) {
+            if ($fromUnion) {
+                return null;
+            }
+
+            throw new ValidationException([
+                $fieldName ?? $modelClass => ['Must be ' . $modelClass],
+            ]);
+        }
+
+        $rawData = $raw['value'];
 
         if ($rawData instanceof $modelClass) {
-            return $rawData;
+            // An already built model is passed through as it is
+            return ['value' => $rawData];
+        }
+
+        if ($fromUnion && !is_array($rawData)) {
+            // Another arm of the union hint may accept the payload
+            return ['value' => $rawData];
         }
 
         if (!is_array($rawData)) {
@@ -294,11 +462,11 @@ final class Caller
             ]);
         }
 
-        return Hydrator::hydrate(
+        return ['value' => Hydrator::hydrate(
             $rawData,
             (new ReflectionClass($modelClass))->newInstanceWithoutConstructor(),
             $fieldName,
-        );
+        )];
     }
 
     /**
@@ -351,30 +519,29 @@ final class Caller
      *
      * @param  array<string|int, mixed>  $params
      * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     * @return array{value: mixed}|null the raw data when a source exists, null when none does
      */
     private static function modelRawData(
         ?string $fieldName,
         array $params,
         array|ArrayAccess $dependencies,
         int &$paramsCursor,
-    ): mixed {
+    ): ?array {
         if ($fieldName !== null && array_key_exists($fieldName, $params)) {
-            return $params[$fieldName];
+            return ['value' => $params[$fieldName]];
         }
 
         $positional = self::nextPositional($params, $paramsCursor);
 
         if ($positional !== null) {
-            return $positional['value'];
+            return $positional;
         }
 
         if ($fieldName === null) {
             return null;
         }
 
-        $dependency = self::namedDependency($dependencies, $fieldName);
-
-        return $dependency === null ? null : $dependency['value'];
+        return self::namedDependency($dependencies, $fieldName);
     }
 
     /**
