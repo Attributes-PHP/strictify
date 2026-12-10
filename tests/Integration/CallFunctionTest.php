@@ -223,12 +223,48 @@ function call_function_takes_aliased_dependency(#[Alias('logger')] stdClass $ser
 }
 
 /*
- * CallFunctionMissing is deliberately never declared: a type hint naming a
- * class that does not exist can never be satisfied, so call() reports it.
+ * CallFunctionMissing and CallFunctionMissingUnion are deliberately never
+ * declared: a type hint naming a class that does not exist can never be
+ * satisfied, so call() reports it.
  */
 function call_function_takes_missing_class(CallFunctionMissing $notFound): string
 {
     return 'unreachable';
+}
+
+function call_function_takes_missing_union(CallFunctionMissing|CallFunctionMissingUnion $notFound): string
+{
+    return 'unreachable';
+}
+
+function call_function_takes_missing_intersection(CallFunctionMissing&CallFunctionMissingUnion $notFound): string
+{
+    return 'unreachable';
+}
+
+function call_function_takes_missing_dnf((CallFunctionMissing&CallFunctionMissingUnion)|null $notFound): string
+{
+    return 'unreachable';
+}
+
+function call_function_takes_model_union(CallFunctionUser|CallFunctionMissingUnion $value): string
+{
+    return $value->name;
+}
+
+function call_function_takes_missing_or_int(CallFunctionMissing|int $value): string
+{
+    return is_int($value) ? 'int:'.$value : 'set';
+}
+
+function call_function_takes_two_missing_or_int(CallFunctionMissing|CallFunctionMissingUnion|int $value): string
+{
+    return is_int($value) ? 'int:'.$value : 'set';
+}
+
+function call_function_takes_model_or_int(CallFunctionUser|int $value): string
+{
+    return is_int($value) ? 'int:'.$value : $value->name;
 }
 
 function call_function_takes_missing_class_sensitive(#[\SensitiveParameter] CallFunctionMissing $notFound): string
@@ -492,6 +528,98 @@ describe('call function type hints', function () {
     it('keeps null legal for a nullable hint to a class that does not exist', function () {
         expect(call('Attributes\Strictify\Tests\Integration\call_function_takes_nullable_missing', ['value' => null]))
             ->toBe('null');
+    });
+
+    it('reports a nullable hint to a class that does not exist once a value is supplied', function () {
+        try {
+            call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_nullable_missing', ['value' => [
+                'x' => 1,
+            ]]);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            expect($e->getErrors())->toBe([
+                'value' => [
+                    'The type hint class Attributes\\Strictify\\Tests\\Integration\\CallFunctionMissing of parameter $value of Attributes\\Strictify\\Tests\\Integration\\call_function_takes_nullable_missing() does not exist.',
+                ],
+            ]);
+        }
+    });
+
+    it('reports every class of a union hint that does not exist', function () {
+        try {
+            call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_union', [['x' => 1]]);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            $messages = $e->getErrors()['notFound'];
+            sort($messages);
+
+            expect($messages)->toBe([
+                'The type hint class Attributes\\Strictify\\Tests\\Integration\\CallFunctionMissing of parameter $notFound of Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_union() does not exist.',
+                'The type hint class Attributes\\Strictify\\Tests\\Integration\\CallFunctionMissingUnion of parameter $notFound of Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_union() does not exist.',
+            ]);
+        }
+    });
+
+    it('reports every class of an intersection hint that does not exist', function () {
+        try {
+            call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_intersection', [['x' => 1]]);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            $messages = $e->getErrors()['notFound'];
+            sort($messages);
+
+            expect($messages)->toBe([
+                'The type hint class Attributes\\Strictify\\Tests\\Integration\\CallFunctionMissing of parameter $notFound of Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_intersection() does not exist.',
+                'The type hint class Attributes\\Strictify\\Tests\\Integration\\CallFunctionMissingUnion of parameter $notFound of Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_intersection() does not exist.',
+            ]);
+        }
+    });
+
+    it('reports every class of a DNF hint that does not exist', function () {
+        try {
+            call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_dnf', [['x' => 1]]);
+            expect(false)->toBeTrue('expected a ValidationException');
+        } catch (ValidationException $e) {
+            $messages = $e->getErrors()['notFound'];
+            sort($messages);
+
+            expect($messages)->toBe([
+                'The type hint class Attributes\\Strictify\\Tests\\Integration\\CallFunctionMissing of parameter $notFound of Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_dnf() does not exist.',
+                'The type hint class Attributes\\Strictify\\Tests\\Integration\\CallFunctionMissingUnion of parameter $notFound of Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_dnf() does not exist.',
+            ]);
+        }
+    });
+
+    it('hydrates the only model arm of a union hint', function () {
+        $result = call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_model_union', [
+            ['name' => 'Andre', 'age' => 30],
+        ]);
+
+        expect($result)->toBe('Andre');
+    });
+
+    it('passes a value of another arm of a union hint through', function () {
+        expect(call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_model_or_int', [
+            'value' => 7,
+        ]))->toBe(
+            'int:7',
+        );
+    });
+
+    it('keeps a missing class arm harmless when another arm accepts the value', function () {
+        expect(call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_missing_or_int', [
+            'value' => 5,
+        ]))->toBe(
+            'int:5',
+        );
+    });
+
+    it('keeps missing class arms harmless when a builtin arm of the union accepts the value', function () {
+        expect(call('Attributes\\Strictify\\Tests\\Integration\\call_function_takes_two_missing_or_int', [
+            'value' => 5,
+        ]))->toBe(
+            'int:5',
+        );
     });
 });
 

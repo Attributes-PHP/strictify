@@ -39,8 +39,13 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
  * it, the next positional params entry, a dependency named after it, or the
  * next positional dependency. A parameter carrying #[Fields\Alias] reads its
  * entries and reports its errors under the alias name instead, and model
- * errors carry that field name as their path prefix. A parameter whose type
- * hint names a class that does not exist is reported as a field error.
+ * errors carry that field name as their path prefix. A union type hint with
+ * exactly one BaseModel arm hydrates that model from an array payload, like a
+ * plain model parameter; a payload that belongs to another arm is passed
+ * through untouched. A parameter whose type hint names a class that does not
+ * exist is reported as a field error, one message per missing class arm of a
+ * union, intersection or DNF hint; a nullable hint still accepts null and
+ * reports its missing classes only for a non-null value.
  * $dependencies may be a plain array or any ArrayAccess container; keys no
  * parameter asks for are ignored, and a dependency holding a closure tagged
  * #[Depends] is a factory: it is called and its result injected, while any
