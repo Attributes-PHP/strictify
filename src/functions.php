@@ -25,7 +25,7 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
         throw new \ValueError(sprintf('Argument #3 ($maxDepth) must be greater than 0, %d given', $maxDepth));
     }
 
-    return DepthGuard::withLimit($maxDepth, static fn(): BaseModel => Hydrator::hydrate($rawData, $model));
+    return DepthGuard::withLimit($maxDepth, static fn (): BaseModel => Hydrator::hydrate($rawData, $model));
 }
 
 /**
@@ -66,7 +66,7 @@ function call(
         throw new \ValueError(sprintf('Argument #4 ($maxDepth) must be greater than 0, %d given', $maxDepth));
     }
 
-    return DepthGuard::withLimit($maxDepth, static fn(): mixed => Internal\Caller::call(
+    return DepthGuard::withLimit($maxDepth, static fn (): mixed => Internal\Caller::call(
         $function,
         $params,
         $dependencies,

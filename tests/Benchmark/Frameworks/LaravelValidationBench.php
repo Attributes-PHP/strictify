@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Attributes\Strictify\Tests\Benchmark\Frameworks;
 
 use Attributes\Strictify\Tests\Benchmark\Scenarios;
-
 use Illuminate\Translation\ArrayLoader;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
@@ -27,7 +26,7 @@ class LaravelValidationBench
 
     public function __construct()
     {
-        $this->factory = new Factory(new Translator(new ArrayLoader(), 'en'));
+        $this->factory = new Factory(new Translator(new ArrayLoader, 'en'));
 
         $simple = [
             'age' => 'integer',
@@ -45,23 +44,31 @@ class LaravelValidationBench
             'slug' => 'regex:/^[a-zA-Z0-9_-]+$/',
             'label' => 'regex:/^[\x00-\x7F]*$/',
             'age' => ['integer', 'between:18,99'],
-            'tags' => ['array', static function ($attribute, $value, $fail): void {
-                foreach (['php', 'dev'] as $needed) {
-                    if (!in_array($needed, (array) $value, true)) {
+            'tags' => [
+                'array',
+                static function ($attribute, $value, $fail): void {
+                    foreach (['php', 'dev'] as $needed) {
+                        if (in_array($needed, (array) $value, true)) {
+                            continue;
+                        }
+
                         $fail('The '.$attribute.' must contain '.$needed.'.');
                     }
-                }
-            }],
+                },
+            ],
             'birthday' => 'date_format:Y-m-d',
             'email' => ['string', 'ends_with:.com,.net'],
             'grade' => 'in:a,b,c',
             'score' => ['numeric', 'max:100'],
             'quantity' => ['integer', 'min:1'],
-            'packSize' => ['integer', static function ($attribute, $value, $fail): void {
-                if ($value % 5 !== 0) {
-                    $fail('The '.$attribute.' must be a multiple of 5.');
-                }
-            }],
+            'packSize' => [
+                'integer',
+                static function ($attribute, $value, $fail): void {
+                    if (($value % 5) !== 0) {
+                        $fail('The '.$attribute.' must be a multiple of 5.');
+                    }
+                },
+            ],
             'username' => 'regex:/^[a-z][a-z0-9-]*$/',
             'name' => ['string', 'between:3,20'],
             'website' => ['string', 'starts_with:https://'],
@@ -78,7 +85,7 @@ class LaravelValidationBench
 
         $wide = [];
         for ($i = 1; $i <= 32; $i++) {
-            $name = 'field' . str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $name = 'field'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
             $wide[$name] = match (($i - 1) % 8) {
                 0, 1 => 'string',
                 2, 3 => 'integer',
@@ -102,13 +109,13 @@ class LaravelValidationBench
         $this->rules['union'] = [
             'mixed' => 'array',
             'mixed.*' => static function ($attribute, $value, $fail): void {
-                if (!is_int($value) && !is_string($value) && !is_bool($value)) {
+                if (! is_int($value) && ! is_string($value) && ! is_bool($value)) {
                     $fail('The '.$attribute.' must be an integer, string or boolean.');
                 }
             },
             'coerced' => 'array',
             'coerced.*' => static function ($attribute, $value, $fail): void {
-                if (!is_int($value) && !is_float($value)) {
+                if (! is_int($value) && ! is_float($value)) {
                     $fail('The '.$attribute.' must be an integer or float.');
                 }
             },

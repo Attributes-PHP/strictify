@@ -26,18 +26,18 @@ final readonly class Ip implements NativeConstraint
 
     public function validate(mixed $value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 
         $wantV4 = $this->version === 'v4';
         $wantV6 = $this->version === 'v6';
 
-        if (!$wantV6 && self::isIpv4($value)) {
+        if (! $wantV6 && self::isIpv4($value)) {
             return true;
         }
 
-        return !$wantV4 && self::isIpv6($value);
+        return ! $wantV4 && self::isIpv6($value);
     }
 
     /**
@@ -62,7 +62,7 @@ final readonly class Ip implements NativeConstraint
         $partStart = 0;
 
         for ($i = 0; $i <= $len; $i++) {
-            if (!($i === $len || $s[$i] === '.')) {
+            if (! ($i === $len || $s[$i] === '.')) {
                 continue;
             }
 
@@ -132,13 +132,13 @@ final readonly class Ip implements NativeConstraint
             $hasDot = str_contains($group, '.');
 
             if ($hasDot) {
-                if (!$hasDigit || !self::isIpv4($group)) {
+                if (! $hasDigit || ! self::isIpv4($group)) {
                     return false;
                 }
 
                 $groups += 2;
             } else {
-                if (!self::isHexGroup($group)) {
+                if (! self::isHexGroup($group)) {
                     return false;
                 }
 

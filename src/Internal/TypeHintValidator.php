@@ -119,7 +119,7 @@ final class TypeHintValidator
             // string for null, where the engine would write "1"/"" or
             // reject the null
             if (
-                !$configs->strict
+                ! $configs->strict
                 && ($plan->basicMask & Masks::STRING) !== 0
                 && ($plan->basicMask & (Masks::INT | Masks::FLOAT | Masks::BOOL)) === 0
             ) {
@@ -139,7 +139,7 @@ final class TypeHintValidator
                 return ['ok' => true, 'value' => $coerced];
             }
 
-            if (!$configs->strict && ($plan->basicMask & Masks::BOOL) !== 0) {
+            if (! $configs->strict && ($plan->basicMask & Masks::BOOL) !== 0) {
                 $bool = Coercion::coerceBool($value);
 
                 if ($bool !== null) {
@@ -176,7 +176,7 @@ final class TypeHintValidator
             }
         }
 
-        if (!$plan->singleBaseModel) {
+        if (! $plan->singleBaseModel) {
             ErrorMessages::addFieldError(ErrorMessages::TYPE, $parentPath, $fieldName, $property, $value, $errors);
         }
 
@@ -251,7 +251,7 @@ final class TypeHintValidator
 
         if ($arm['baseModel'] && is_array($value)) {
             $model = (new ReflectionClass($class))->newInstanceWithoutConstructor();
-            $nestedPath = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath . '.' . $fieldName;
+            $nestedPath = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath.'.'.$fieldName;
 
             if (Hydrator::validateModel($value, $model, ResolvedConfigs::resolve($class), $errors, $nestedPath)) {
                 return $model;
@@ -271,7 +271,7 @@ final class TypeHintValidator
         if (is_subclass_of($class, \BackedEnum::class)) {
             $backingType = (string) (new \ReflectionEnum($class))->getBackingType();
 
-            if ($backingType === 'string' && !is_string($value) || $backingType === 'int' && !is_int($value)) {
+            if ($backingType === 'string' && ! is_string($value) || $backingType === 'int' && ! is_int($value)) {
                 return null;
             }
 
@@ -295,13 +295,13 @@ final class TypeHintValidator
      */
     public static function plan(ReflectionProperty $property): TypePlan
     {
-        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
 
         if (isset(self::$planCache[$cacheKey])) {
             return self::$planCache[$cacheKey];
         }
 
-        $plan = new TypePlan();
+        $plan = new TypePlan;
         $type = $property->getType();
 
         if ($type === null) {
@@ -328,7 +328,7 @@ final class TypeHintValidator
 
                 // An unresolvable member can never match, so the whole
                 // intersection arm contributes no match
-                if (!in_array(null, $members, true)) {
+                if (! in_array(null, $members, true)) {
                     $plan->intersections[] = $members;
                 }
 

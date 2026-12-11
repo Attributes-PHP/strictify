@@ -27,21 +27,21 @@ final readonly class Url implements NativeConstraint
 
     public function validate(mixed $value): bool
     {
-        if (!is_string($value) || preg_match(self::PATTERN, $value) !== 1) {
+        if (! is_string($value) || preg_match(self::PATTERN, $value) !== 1) {
             return false;
         }
 
         $checkProtocol = $this->protocol !== null;
         $checkDomain = $this->domain !== null;
 
-        if (!$checkProtocol && !$checkDomain) {
+        if (! $checkProtocol && ! $checkDomain) {
             return true;
         }
 
         // The format above guarantees a scheme followed by "://"
         $scheme = substr($value, 0, (int) strpos($value, '://'));
 
-        if ($checkProtocol && !self::matches($this->protocol, $scheme, true)) {
+        if ($checkProtocol && ! self::matches($this->protocol, $scheme, true)) {
             return false;
         }
 
@@ -70,7 +70,7 @@ final readonly class Url implements NativeConstraint
                 $host = substr($host, 0, $colon);
             }
 
-            if (!self::matches($this->domain, $host, false)) {
+            if (! self::matches($this->domain, $host, false)) {
                 return false;
             }
         }
@@ -91,7 +91,7 @@ final readonly class Url implements NativeConstraint
         if (is_string($value) && preg_match(self::PATTERN, $value) === 1) {
             $scheme = substr($value, 0, (int) strpos($value, '://'));
 
-            if ($this->protocol !== null && !self::matches($this->protocol, $scheme, true)) {
+            if ($this->protocol !== null && ! self::matches($this->protocol, $scheme, true)) {
                 $allowed = is_array($this->protocol) ? $this->protocol : [$this->protocol];
 
                 return [ErrorMessages::URL_PROTOCOL, Value::listString($allowed)];
@@ -118,7 +118,7 @@ final readonly class Url implements NativeConstraint
                     $host = substr($host, 0, $colon);
                 }
 
-                if (!self::matches($this->domain, $host, false)) {
+                if (! self::matches($this->domain, $host, false)) {
                     $allowed = is_array($this->domain) ? $this->domain : [$this->domain];
 
                     return [ErrorMessages::URL_DOMAIN, Value::listString($allowed)];
@@ -199,7 +199,7 @@ final readonly class Url implements NativeConstraint
         }
 
         foreach ($arg as $entry) {
-            if (!is_string($entry)) {
+            if (! is_string($entry)) {
                 throw new \TypeError(sprintf(
                     'Attributes\Strictify\Fields\Constraints\Url::__construct(): Argument #%d ($%s) must contain only strings, %s given',
                     $argNum,

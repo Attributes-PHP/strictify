@@ -154,7 +154,7 @@ final readonly class Regex implements NativeConstraint
         $detail = $warning ?? '';
 
         foreach (['preg_match(): Compilation failed: ', 'preg_match(): '] as $prefix) {
-            if (!str_starts_with($detail, $prefix)) {
+            if (! str_starts_with($detail, $prefix)) {
                 continue;
             }
 

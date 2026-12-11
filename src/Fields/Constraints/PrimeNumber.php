@@ -12,7 +12,7 @@ final readonly class PrimeNumber implements NativeConstraint
 {
     public function validate(mixed $value): bool
     {
-        if (!is_int($value) && !is_float($value)) {
+        if (! is_int($value) && ! is_float($value)) {
             return false;
         }
 

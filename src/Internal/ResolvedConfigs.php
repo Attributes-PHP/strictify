@@ -83,7 +83,7 @@ final class ResolvedConfigs
                             break;
                         }
 
-                        if (!is_string($value)) {
+                        if (! is_string($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #%d ($%s) must be of type ?string, %s given',
                                 $argumentNumber,
@@ -92,7 +92,7 @@ final class ResolvedConfigs
                             ));
                         }
 
-                        if (!in_array(strtolower($value), ['pascal', 'camel', 'snake', 'kebab'], true)) {
+                        if (! in_array(strtolower($value), ['pascal', 'camel', 'snake', 'kebab'], true)) {
                             throw new InvalidBaseModelException(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #1 must be of one of the following options: pascal, camel, snake, kebab',
                             );
@@ -106,7 +106,7 @@ final class ResolvedConfigs
                             break;
                         }
 
-                        if (!is_string($value)) {
+                        if (! is_string($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #%d ($%s) must be of type ?string, %s given',
                                 $argumentNumber,
@@ -115,7 +115,7 @@ final class ResolvedConfigs
                             ));
                         }
 
-                        if (!in_array(strtolower($value), ['ignore', 'forbid', 'allow'], true)) {
+                        if (! in_array(strtolower($value), ['ignore', 'forbid', 'allow'], true)) {
                             throw new InvalidBaseModelException(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #5 must be of one of the following options: ignore, forbid, allow',
                             );
@@ -125,7 +125,7 @@ final class ResolvedConfigs
 
                         break;
                     default: // strToLower, strToUpper, stripWhitespace, strict, stopAtFirstError
-                        if (!is_bool($value)) {
+                        if (! is_bool($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #%d ($%s) must be of type bool, %s given',
                                 $argumentNumber,

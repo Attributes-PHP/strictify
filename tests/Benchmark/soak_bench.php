@@ -36,7 +36,8 @@ use function Attributes\Strictify\validate;
 // Memory drift tolerated per case: real leaks show up as megabytes at
 // these iteration counts, while engine-internal caches (last exception,
 // interned strings) drift a few kilobytes at most.
-const DRIFT_LIMIT = 262144;
+const DRIFT_LIMIT = 262_144;
+
 const MIN_RUNS = 10_000_000;
 
 $failures = 0;
@@ -100,7 +101,7 @@ for ($i = 0; $i < 20; $i++) {
     $groupsData['groups']['group-'.$i] = range(0, 49);
 }
 
-$tagListData = ['name' => 'validation', 'tags' => array_map(fn ($i) => "tag-$i", range(0, 999))];
+$tagListData = ['name' => 'validation', 'tags' => array_map(fn ($i) => "tag-{$i}", range(0, 999))];
 
 $stamp = '2026-10-09T12:30:00+00:00';
 $dateTimeOk = array_fill_keys(['createdAt', 'updatedAt', 'deletedAt', 'archivedAt'], $stamp);
@@ -369,9 +370,11 @@ $cases = [
 ];
 
 foreach ($cases as $name => [$iterations, $body]) {
-    if ($filter === '' || str_contains($name, $filter)) {
-        run_case($name, $iterations, $body);
+    if (! ($filter === '' || str_contains($name, $filter))) {
+        continue;
     }
+
+    run_case($name, $iterations, $body);
 }
 
 exit($failures === 0 ? 0 : 1);

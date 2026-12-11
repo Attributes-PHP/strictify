@@ -28,7 +28,7 @@ class BenchErrorForm extends BaseModel
     public \DateTime $when;
 
     #[ErrorMessage(type: 'Wrong {field}: expected {expected}, got {value}')]
-    public string|null $email;
+    public ?string $email;
 
     #[ErrorMessage(type: 'Wrong {field}: expected {expected}, got {value}')]
     public array $tags;

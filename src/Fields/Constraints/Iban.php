@@ -12,7 +12,7 @@ final readonly class Iban implements NativeConstraint
 {
     public function validate(mixed $value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 
@@ -30,7 +30,7 @@ final readonly class Iban implements NativeConstraint
 
         // mod-97 checksum over the rearranged string (first 4 chars moved
         // to the end)
-        $rearranged = substr($normalized, 4) . substr($normalized, 0, 4);
+        $rearranged = substr($normalized, 4).substr($normalized, 0, 4);
         $remainder = 0;
         $length = strlen($rearranged);
 

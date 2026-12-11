@@ -76,7 +76,7 @@ final class DateTime implements NativeConstraint
             // passing.
             $lastErrors = \DateTime::getLastErrors();
 
-            return !is_array($lastErrors) || ($lastErrors['warning_count'] ?? 0) === 0;
+            return ! is_array($lastErrors) || ($lastErrors['warning_count'] ?? 0) === 0;
         }
 
         return false;

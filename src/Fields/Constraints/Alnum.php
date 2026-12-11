@@ -19,7 +19,7 @@ final readonly class Alnum implements NativeConstraint
 
     public function validate(mixed $value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 
@@ -29,7 +29,7 @@ final readonly class Alnum implements NativeConstraint
             $c = $value[$i];
             $isAlnum = $c >= '0' && $c <= '9' || $c >= 'a' && $c <= 'z' || $c >= 'A' && $c <= 'Z';
 
-            if (!$isAlnum && !str_contains($this->extra, $c)) {
+            if (! $isAlnum && ! str_contains($this->extra, $c)) {
                 return false;
             }
         }

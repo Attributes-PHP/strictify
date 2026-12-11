@@ -12,7 +12,7 @@ final readonly class Uuid implements NativeConstraint
 {
     public function validate(mixed $value): bool
     {
-        if (!is_string($value) || strlen($value) !== 36) {
+        if (! is_string($value) || strlen($value) !== 36) {
             return false;
         }
 
@@ -27,7 +27,7 @@ final readonly class Uuid implements NativeConstraint
                 continue;
             }
 
-            if (!ctype_xdigit($c)) {
+            if (! ctype_xdigit($c)) {
                 return false;
             }
         }

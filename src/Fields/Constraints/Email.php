@@ -22,7 +22,7 @@ final readonly class Email implements NativeConstraint
             $allowed = is_array($domain) ? $domain : [$domain];
 
             foreach ($allowed as $entry) {
-                if (!is_string($entry)) {
+                if (! is_string($entry)) {
                     throw new \TypeError(sprintf(
                         'Attributes\Strictify\Fields\Constraints\Email::__construct(): Argument #1 ($domain) must contain only strings, %s given',
                         Value::typeName($entry),
@@ -36,7 +36,7 @@ final readonly class Email implements NativeConstraint
 
     public function validate(mixed $value): bool
     {
-        if (!is_string($value) || preg_match(self::PATTERN, $value) !== 1) {
+        if (! is_string($value) || preg_match(self::PATTERN, $value) !== 1) {
             return false;
         }
 

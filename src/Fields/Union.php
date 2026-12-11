@@ -22,7 +22,7 @@ final class Union implements Field
 
         foreach ($arms as $index => $arm) {
             if (
-                !(
+                ! (
                     is_int($arm)
                     || is_string($arm)
                     || $arm instanceof Type
@@ -39,7 +39,7 @@ final class Union implements Field
                 ));
             }
 
-            if (is_string($arm) && !Value::isResolvableClassName($arm)) {
+            if (is_string($arm) && ! Value::isResolvableClassName($arm)) {
                 throw new \ValueError(sprintf(
                     'Union::__construct(): Argument #%d must be a valid class, interface or enum, "%s" given',
                     $index + 1,
@@ -76,7 +76,7 @@ final class Union implements Field
 
         // Exact matches win over coercion whatever the arm order, so the
         // coercion pass only runs once every arm has been tried as it is
-        if (!$strict) {
+        if (! $strict) {
             foreach ($this->of as $arm) {
                 [$coerced, $ok] = self::coerceArm($arm, $value);
 
@@ -179,7 +179,7 @@ final class Union implements Field
                 $members = [];
 
                 foreach ($arm->of as $class) {
-                    if (!is_string($class)) {
+                    if (! is_string($class)) {
                         continue;
                     }
 
@@ -240,12 +240,12 @@ final class Union implements Field
         }
 
         if ($arm instanceof Intersection) {
-            if (!is_object($value)) {
+            if (! is_object($value)) {
                 return false;
             }
 
             foreach ($arm->of as $class) {
-                if (!$value instanceof $class) {
+                if (! $value instanceof $class) {
                     return false;
                 }
             }

@@ -19,7 +19,7 @@ final readonly class Alpha implements NativeConstraint
 
     public function validate(mixed $value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 
@@ -29,7 +29,7 @@ final readonly class Alpha implements NativeConstraint
             $c = $value[$i];
             $isAlpha = $c >= 'a' && $c <= 'z' || $c >= 'A' && $c <= 'Z';
 
-            if (!$isAlpha && !str_contains($this->extra, $c)) {
+            if (! $isAlpha && ! str_contains($this->extra, $c)) {
                 return false;
             }
         }

@@ -19,7 +19,7 @@ abstract class BaseModel
         $vars = get_object_vars($this);
 
         foreach ((new \ReflectionClass($this))->getProperties() as $property) {
-            if ($property->isStatic() || !array_key_exists($property->getName(), $vars)) {
+            if ($property->isStatic() || ! array_key_exists($property->getName(), $vars)) {
                 continue;
             }
 

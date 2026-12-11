@@ -71,7 +71,7 @@ final class Caller
 
             $hint = null;
 
-            if (!$isInternal) {
+            if (! $isInternal) {
                 // The #[Alias] name when the parameter carries one, its own
                 // name otherwise: the field name it reads its payload from and
                 // the prefix of its error paths.
@@ -79,12 +79,19 @@ final class Caller
 
                 $hint = self::resolveHint($parameter);
 
-                if ($hint['unsatisfiable'] && !$hint['nullable']) {
+                if ($hint['unsatisfiable'] && ! $hint['nullable']) {
                     self::throwMissingClasses($parameter, $fieldName, $hint['missing'], $reflection);
                 }
 
                 if ($hint['model'] !== null) {
-                    $modelArgument = self::modelArgument($hint['model'], $hint['fromUnion'], $fieldName, $params, $dependencies, $paramsCursor);
+                    $modelArgument = self::modelArgument(
+                        $hint['model'],
+                        $hint['fromUnion'],
+                        $fieldName,
+                        $params,
+                        $dependencies,
+                        $paramsCursor,
+                    );
 
                     if ($modelArgument !== null) {
                         $arguments = self::append($arguments, $modelArgument['value'], $parameter, $gap);
@@ -130,7 +137,7 @@ final class Caller
             ));
         }
 
-        if ($reflection->isVariadic() && !$gap) {
+        if ($reflection->isVariadic() && ! $gap) {
             while (($positional = self::nextPositional($params, $paramsCursor)) !== null) {
                 $arguments[] = $positional['value'];
             }
@@ -150,8 +157,11 @@ final class Caller
      *
      * @throws InvalidBaseModelException when the alias value is not a non-empty string
      */
-    private static function fieldName(ReflectionParameter $parameter, ?string $name, ReflectionFunctionAbstract $reflection): ?string
-    {
+    private static function fieldName(
+        ReflectionParameter $parameter,
+        ?string $name,
+        ReflectionFunctionAbstract $reflection,
+    ): ?string {
         $attributes = $parameter->getAttributes(Alias::class);
 
         if ($attributes === []) {
@@ -166,7 +176,7 @@ final class Caller
 
         $alias = $arguments[0];
 
-        if (!is_string($alias)) {
+        if (! is_string($alias)) {
             throw new InvalidBaseModelException(sprintf(
                 'The #[Alias] name of parameter $%s of %s() must be a string, %s given.',
                 $name ?? '',
@@ -263,7 +273,7 @@ final class Caller
             }
 
             if ($satisfiable) {
-                if (!$intersection) {
+                if (! $intersection) {
                     // The only BaseModel arm of a union: an array payload
                     // then hydrates one model without ambiguity.
                     $model = null;
@@ -366,7 +376,7 @@ final class Caller
     ): never {
         // A #[\\SensitiveParameter] parameter is reported positionally: the
         // named message would disclose the parameter name in the error.
-        $named = !self::isSensitiveParameter($parameter);
+        $named = ! self::isSensitiveParameter($parameter);
 
         $messages = [];
 
@@ -440,7 +450,7 @@ final class Caller
             }
 
             throw new ValidationException([
-                $fieldName ?? $modelClass => ['Must be ' . $modelClass],
+                $fieldName ?? $modelClass => ['Must be '.$modelClass],
             ]);
         }
 
@@ -451,14 +461,14 @@ final class Caller
             return ['value' => $rawData];
         }
 
-        if ($fromUnion && !is_array($rawData)) {
+        if ($fromUnion && ! is_array($rawData)) {
             // Another arm of the union hint may accept the payload
             return ['value' => $rawData];
         }
 
-        if (!is_array($rawData)) {
+        if (! is_array($rawData)) {
             throw new ValidationException([
-                $fieldName ?? $modelClass => ['Must be ' . $modelClass],
+                $fieldName ?? $modelClass => ['Must be '.$modelClass],
             ]);
         }
 
@@ -552,14 +562,14 @@ final class Caller
     private static function namedDependency(array|ArrayAccess $dependencies, string $name): ?array
     {
         if (is_array($dependencies)) {
-            if (!array_key_exists($name, $dependencies)) {
+            if (! array_key_exists($name, $dependencies)) {
                 return null;
             }
 
             return ['value' => self::dependencyValue($dependencies[$name])];
         }
 
-        if (!$dependencies->offsetExists($name)) {
+        if (! $dependencies->offsetExists($name)) {
             return null;
         }
 
@@ -662,7 +672,7 @@ final class Caller
         $current = $cursor;
         $cursor++;
 
-        if (!$source->offsetExists($current)) {
+        if (! $source->offsetExists($current)) {
             return null;
         }
 

@@ -157,7 +157,7 @@ final class Coercion
                 return (int) $value;
             }
 
-            if (!is_numeric($value)) {
+            if (! is_numeric($value)) {
                 return ($mask & Masks::STRING) !== 0 ? $value : null;
             }
 
@@ -188,7 +188,7 @@ final class Coercion
      */
     private static function isIntegralFloat(float $value): bool
     {
-        return !is_infinite($value) && !is_nan($value) && (float) (int) $value === $value;
+        return ! is_infinite($value) && ! is_nan($value) && (float) (int) $value === $value;
     }
 
     /**

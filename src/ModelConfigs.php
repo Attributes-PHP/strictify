@@ -38,7 +38,7 @@ final class ModelConfigs
     ) {
         if ($aliasGenerator !== null) {
             $normalized = strtolower($aliasGenerator);
-            if (!in_array($normalized, self::ALIAS_GENERATORS, true)) {
+            if (! in_array($normalized, self::ALIAS_GENERATORS, true)) {
                 throw new \ValueError(sprintf('Attributes\Strictify\ModelConfigs::__construct(): Argument #1 must be of one of the following options: %s', implode(
                     ', ',
                     self::ALIAS_GENERATORS,
@@ -48,7 +48,7 @@ final class ModelConfigs
             $this->aliasGenerator = $normalized;
         }
 
-        if ($extra !== null && !in_array(strtolower($extra), self::EXTRAS, true)) {
+        if ($extra !== null && ! in_array(strtolower($extra), self::EXTRAS, true)) {
             throw new \ValueError(sprintf('Attributes\Strictify\ModelConfigs::__construct(): Argument #5 must be of one of the following options: %s', implode(
                 ', ',
                 self::EXTRAS,
@@ -100,7 +100,7 @@ final class ModelConfigs
 
     public static function setDefaultErrorMessages(mixed $setErrorMessages): void
     {
-        if (!is_callable($setErrorMessages)) {
+        if (! is_callable($setErrorMessages)) {
             throw new \TypeError(
                 'Argument 1 passed to Attributes\Strictify\ModelConfigs::setDefaultErrorMessages() must be callable',
             );

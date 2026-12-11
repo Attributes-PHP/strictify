@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Attributes\Strictify\Tests\Benchmark\Frameworks;
 
 use Attributes\Strictify\Tests\Benchmark\Scenarios;
-
 use PhpBench\Attributes as Bench;
 use Respect\Validation\Validator;
 
@@ -36,11 +35,16 @@ class RespectValidationBench
             ->key('age', Validator::intVal()->between(18, 99))
             ->key('tags', Validator::arrayVal()->contains('php')->contains('dev'))
             ->key('birthday', Validator::date('Y-m-d'))
-            ->key('email', Validator::stringType()->callback(static fn ($v): bool => str_ends_with($v, '.com') || str_ends_with($v, '.net')))
+            ->key(
+                'email',
+                Validator::stringType()->callback(
+                    static fn ($v): bool => str_ends_with($v, '.com') || str_ends_with($v, '.net'),
+                ),
+            )
             ->key('grade', Validator::in(['a', 'b', 'c']))
             ->key('score', Validator::floatVal()->max(100))
             ->key('quantity', Validator::intVal()->min(1))
-            ->key('packSize', Validator::intVal()->callback(static fn ($v): bool => $v % 5 === 0))
+            ->key('packSize', Validator::intVal()->callback(static fn ($v): bool => ($v % 5) === 0))
             ->key('username', Validator::regex('/^[a-z][a-z0-9-]*$/'))
             ->key('name', Validator::stringType()->length(3, 20))
             ->key('website', Validator::stringType()->startsWith('https://'))
@@ -49,12 +53,12 @@ class RespectValidationBench
 
         $this->rules['nested'] = Validator::key('id', Validator::intVal())
             ->key('addresses', Validator::arrayVal()->each(
-                Validator::key('street', Validator::stringType())->key('city', Validator::stringType())
+                Validator::key('street', Validator::stringType())->key('city', Validator::stringType()),
             ));
 
         $wide = Validator::arrayVal();
         for ($i = 1; $i <= 32; $i++) {
-            $name = 'field' . str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $name = 'field'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
             $rule = match (($i - 1) % 8) {
                 0, 1 => Validator::stringType(),
                 2, 3 => Validator::intVal(),
@@ -70,22 +74,46 @@ class RespectValidationBench
         $this->rules['dict'] = $this->rules['matrix'];
 
         $this->rules['union'] = Validator::key('mixed', Validator::arrayVal()->each(
-            Validator::oneOf(Validator::intVal(), Validator::stringType(), Validator::boolVal())
+            Validator::oneOf(Validator::intVal(), Validator::stringType(), Validator::boolVal()),
         ))->key('coerced', Validator::arrayVal()->each(
-            Validator::oneOf(Validator::intVal(), Validator::floatVal())
+            Validator::oneOf(Validator::intVal(), Validator::floatVal()),
         ));
 
         $this->rules['nine'] = [];
         $nineRules = [
-            'profile' => Validator::key('username', Validator::stringType())->key('email', Validator::stringType())->key('loginCount', Validator::intVal()),
-            'signup' => Validator::key('user_name', Validator::stringType())->key('email', Validator::stringType())->key('age', Validator::intVal()),
-            'product' => Validator::key('sku', Validator::stringType())->key('title', Validator::stringType())->key('price', Validator::floatVal())->key('stock', Validator::intVal()),
-            'session' => Validator::key('sessionId', Validator::stringType())->key('userId', Validator::stringType())->key('rememberMe', Validator::boolVal()),
-            'cart' => Validator::key('sku', Validator::stringType())->key('quantity', Validator::intVal())->key('unitPrice', Validator::floatVal()),
-            'invoice' => Validator::key('number', Validator::stringType())->key('customer', Validator::stringType())->key('total', Validator::floatVal()),
-            'review' => Validator::key('author', Validator::stringType())->key('comment', Validator::stringType())->key('rating', Validator::intVal()),
+            'profile' => Validator::key('username', Validator::stringType())->key(
+                'email',
+                Validator::stringType(),
+            )->key('loginCount', Validator::intVal()),
+            'signup' => Validator::key('user_name', Validator::stringType())->key(
+                'email',
+                Validator::stringType(),
+            )->key('age', Validator::intVal()),
+            'product' => Validator::key('sku', Validator::stringType())->key('title', Validator::stringType())->key(
+                'price',
+                Validator::floatVal(),
+            )->key('stock', Validator::intVal()),
+            'session' => Validator::key('sessionId', Validator::stringType())->key(
+                'userId',
+                Validator::stringType(),
+            )->key('rememberMe', Validator::boolVal()),
+            'cart' => Validator::key('sku', Validator::stringType())->key('quantity', Validator::intVal())->key(
+                'unitPrice',
+                Validator::floatVal(),
+            ),
+            'invoice' => Validator::key('number', Validator::stringType())->key(
+                'customer',
+                Validator::stringType(),
+            )->key('total', Validator::floatVal()),
+            'review' => Validator::key('author', Validator::stringType())->key('comment', Validator::stringType())->key(
+                'rating',
+                Validator::intVal(),
+            ),
             'category' => Validator::key('slug', Validator::stringType())->key('name', Validator::stringType()),
-            'tags' => Validator::key('name', Validator::stringType())->key('tags', Validator::arrayVal()->each(Validator::stringType())),
+            'tags' => Validator::key('name', Validator::stringType())->key(
+                'tags',
+                Validator::arrayVal()->each(Validator::stringType()),
+            ),
         ];
         $this->rules['nine'] = $nineRules;
 

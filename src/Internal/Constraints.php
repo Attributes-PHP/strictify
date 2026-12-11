@@ -131,7 +131,7 @@ final class Constraints
      */
     public static function of(ReflectionProperty $property): array
     {
-        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
 
         if (array_key_exists($cacheKey, self::$constraintCache)) {
             return self::$constraintCache[$cacheKey];
@@ -269,7 +269,7 @@ final class Constraints
      */
     public static function dateTimeOf(ReflectionProperty $property): ?DateTime
     {
-        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
 
         if (array_key_exists($cacheKey, self::$dateTimeCache)) {
             return self::$dateTimeCache[$cacheKey];
@@ -289,8 +289,8 @@ final class Constraints
     {
         $arrayLike = $plan->untyped || $plan->mixed || ($plan->basicMask & Masks::ARRAY) !== 0;
         $arrayOnly =
-            !$plan->untyped
-            && !$plan->mixed
+            ! $plan->untyped
+            && ! $plan->mixed
             && ($plan->basicMask & ~Masks::NULL) === Masks::ARRAY
             && $plan->classes === []
             && $plan->intersections === [];
@@ -298,7 +298,7 @@ final class Constraints
         foreach ($property->getAttributes() as $attribute) {
             $name = $attribute->getName();
 
-            if (($name === Sequence::class || $name === Dict::class || $name === Intersection::class) && !$arrayLike) {
+            if (($name === Sequence::class || $name === Dict::class || $name === Intersection::class) && ! $arrayLike) {
                 throw new InvalidBaseModelException(sprintf(
                     'Sequence/Dict/Intersection can only be declared on array-like properties (array, a union containing array, mixed or untyped); property %s::$%s is not array-like.',
                     $property->getDeclaringClass()->getName(),
@@ -321,7 +321,7 @@ final class Constraints
 
         $requiresMatch = $plan->nullable || $plan->isUnion;
 
-        if (!$requiresMatch) {
+        if (! $requiresMatch) {
             return;
         }
 
@@ -394,7 +394,7 @@ final class Constraints
             return $mask;
         }
 
-        if (!$constraint instanceof NativeConstraint) {
+        if (! $constraint instanceof NativeConstraint) {
             return 0;
         }
 
@@ -557,9 +557,9 @@ final class Constraints
             $hasShapeArm = true;
         }
 
-        $matches = !$hasShapeArm && $unionMask === $hintMask;
+        $matches = ! $hasShapeArm && $unionMask === $hintMask;
 
-        if ($matches && $plan->isUnion && !$plan->hasDnfArm) {
+        if ($matches && $plan->isUnion && ! $plan->hasDnfArm) {
             $matches = self::unionClassArmsMatchHint($union->of, $plan);
         }
 
@@ -595,7 +595,7 @@ final class Constraints
         $unionNames = [];
 
         foreach ($arms as $arm) {
-            if (!is_string($arm)) {
+            if (! is_string($arm)) {
                 continue;
             }
 
@@ -607,7 +607,7 @@ final class Constraints
         }
 
         foreach ($unionNames as $name) {
-            if (!in_array($name, $hintNames, true)) {
+            if (! in_array($name, $hintNames, true)) {
                 return false;
             }
         }

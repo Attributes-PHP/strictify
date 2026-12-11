@@ -110,7 +110,7 @@ final class Value
 
             // Shortest representation that round-trips
             for ($precision = 1; $precision <= 17; $precision++) {
-                $rendered = sprintf('%.' . $precision . 'G', $value);
+                $rendered = sprintf('%.'.$precision.'G', $value);
 
                 if ((float) $rendered === $value) {
                     return $rendered;
@@ -121,7 +121,7 @@ final class Value
         }
 
         if (is_string($value)) {
-            return "'" . $value . "'";
+            return "'".$value."'";
         }
 
         if (is_array($value)) {
@@ -130,7 +130,7 @@ final class Value
 
         if (is_object($value)) {
             if ($value instanceof Stringable) {
-                return "'" . $value->__toString() . "'";
+                return "'".$value->__toString()."'";
             }
 
             return $value::class;

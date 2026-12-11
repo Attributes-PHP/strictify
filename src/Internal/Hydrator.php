@@ -64,7 +64,7 @@ final class Hydrator
 
         $errors = [];
 
-        if (!self::validateModel($rawData, $model, $configs, $errors, $parentPath)) {
+        if (! self::validateModel($rawData, $model, $configs, $errors, $parentPath)) {
             throw new ValidationException($errors);
         }
 
@@ -105,12 +105,12 @@ final class Hydrator
         array &$errors,
         ?string $parentPath,
     ): bool {
-        $cacheKey = $model::class . "\0" . (string) $configs->aliasGenerator;
+        $cacheKey = $model::class."\0".(string) $configs->aliasGenerator;
 
         foreach (self::entriesFor($cacheKey, $model::class, $configs->aliasGenerator) as $entry) {
             $fieldName = $entry['fieldName'];
 
-            if (!array_key_exists($fieldName, $rawData)) {
+            if (! array_key_exists($fieldName, $rawData)) {
                 if ($entry['hasDefault']) {
                     continue;
                 }
@@ -139,7 +139,11 @@ final class Hydrator
             // coercion) are left untouched.
             if (
                 is_string($value)
-                && ($configs->strToLower || $configs->strToUpper || $configs->stripWhitespace)
+                && (
+                    $configs->strToLower
+                    || $configs->strToUpper
+                    || $configs->stripWhitespace
+                )
                 && (
                     $entry['plan']->untyped
                     || $entry['plan']->mixed
@@ -159,7 +163,7 @@ final class Hydrator
                 $entry['plan'],
             );
 
-            if (!$result['ok']) {
+            if (! $result['ok']) {
                 if ($configs->stopAtFirstError) {
                     return false;
                 }
@@ -195,7 +199,7 @@ final class Hydrator
                 }
             }
 
-            if (!$constraintsValid) {
+            if (! $constraintsValid) {
                 continue;
             }
 
@@ -309,7 +313,7 @@ final class Hydrator
             return;
         }
 
-        $cacheKey = $model::class . "\0" . (string) $configs->aliasGenerator;
+        $cacheKey = $model::class."\0".(string) $configs->aliasGenerator;
         $known = [];
 
         foreach (self::entriesFor($cacheKey, $model::class, $configs->aliasGenerator) as $entry) {
@@ -325,7 +329,7 @@ final class Hydrator
                 // Integer keys have no property name, and a key naming a
                 // declared property (reachable when an alias generator
                 // renamed the expected key) is not a dynamic property
-                if (!is_string($key) || property_exists($model, $key)) {
+                if (! is_string($key) || property_exists($model, $key)) {
                     continue;
                 }
 
@@ -389,7 +393,7 @@ final class Hydrator
         foreach (['beforeValidation', 'afterValidation'] as $method) {
             $hook = $reflection->getMethod($method);
 
-            if (!$hook instanceof ReflectionMethod || $hook->getDeclaringClass()->getName() !== BaseModel::class) {
+            if (! $hook instanceof ReflectionMethod || $hook->getDeclaringClass()->getName() !== BaseModel::class) {
                 $overridden = true;
 
                 break;

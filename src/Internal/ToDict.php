@@ -61,7 +61,7 @@ final class ToDict
             foreach (self::entries($class, $generator) as $entry) {
                 $declared[$entry['name']] = true;
 
-                if ($entry['sensitive'] && !$includeSensitive) {
+                if ($entry['sensitive'] && ! $includeSensitive) {
                     continue;
                 }
 
@@ -71,13 +71,13 @@ final class ToDict
                 if (self::hasHooks($property)) {
                     // Hooked (incl. virtual) properties are read through the
                     // engine so the get hook runs
-                    if (!$property->isVirtual() && !$property->isInitialized($model)) {
+                    if (! $property->isVirtual() && ! $property->isInitialized($model)) {
                         continue;
                     }
 
                     $value = $model->{$name};
                 } else {
-                    if (!$property->isInitialized($model)) {
+                    if (! $property->isInitialized($model)) {
                         continue;
                     }
 
@@ -163,7 +163,7 @@ final class ToDict
      */
     private static function toJsonValue(mixed $value, bool $includeSensitive, bool $useAlias, string $mode): mixed
     {
-        if (is_float($value) && !is_finite($value)) {
+        if (is_float($value) && ! is_finite($value)) {
             $rendered = match (true) {
                 is_nan($value) => 'NAN',
                 $value > 0 => 'INF',
@@ -278,7 +278,7 @@ final class ToDict
      */
     private static function entries(string $class, ?string $generator): array
     {
-        $cacheKey = $class . "\0" . (string) $generator;
+        $cacheKey = $class."\0".(string) $generator;
 
         if (isset(self::$entryCache[$cacheKey])) {
             return self::$entryCache[$cacheKey];

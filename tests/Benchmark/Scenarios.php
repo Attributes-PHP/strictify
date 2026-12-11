@@ -68,7 +68,7 @@ final class Scenarios
         $addresses = [];
         $cities = ['Porto', 'Lisbon', 'Braga', 'Faro', 'Aveiro', 'Coimbra', 'Setubal', 'Guimaraes', 'Viseu', 'Evora'];
         foreach ($cities as $i => $city) {
-            $addresses[] = ['street' => 'Street ' . $i, 'city' => $city];
+            $addresses[] = ['street' => 'Street '.$i, 'city' => $city];
         }
 
         return ['id' => 42, 'addresses' => $addresses];
@@ -78,12 +78,12 @@ final class Scenarios
     {
         $data = [];
         for ($i = 1; $i <= 32; $i++) {
-            $name = 'field' . str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $name = 'field'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
             $data[$name] = match (($i - 1) % 8) {
-                0, 1 => 'value-' . $i,
+                0, 1 => 'value-'.$i,
                 2, 3 => $i,
                 4, 5 => $i + 0.5,
-                6, 7 => $i % 2 === 1,
+                6, 7 => ($i % 2) === 1,
             };
         }
 
@@ -94,7 +94,7 @@ final class Scenarios
     {
         $data = ['matrix' => [], 'groups' => ['seed' => [1]]];
         for ($i = 0; $i < 20; $i++) {
-            $data['matrix'][] = range($i * 50, $i * 50 + 49);
+            $data['matrix'][] = range($i * 50, ($i * 50) + 49);
         }
 
         return $data;
@@ -104,7 +104,7 @@ final class Scenarios
     {
         $data = ['matrix' => [[1]], 'groups' => []];
         for ($i = 0; $i < 20; $i++) {
-            $data['groups']['group-' . $i] = range(0, 49);
+            $data['groups']['group-'.$i] = range(0, 49);
         }
 
         return $data;
@@ -116,7 +116,7 @@ final class Scenarios
         for ($i = 0; $i < 100; $i++) {
             $mixed[] = match ($i % 3) {
                 0 => $i,
-                1 => 'item-' . $i,
+                1 => 'item-'.$i,
                 2 => ($i % 2) === 0,
             };
         }
@@ -137,7 +137,7 @@ final class Scenarios
     {
         $data = ['id' => 1, 'addresses' => []];
         for ($i = 0; $i < $count; $i++) {
-            $data['addresses'][] = ['street' => 'Street ' . $i, 'city' => 'City ' . $i];
+            $data['addresses'][] = ['street' => 'Street '.$i, 'city' => 'City '.$i];
         }
 
         return $data;
@@ -177,7 +177,7 @@ final class Scenarios
             'ratio' => 1.5,
         ];
         for ($i = 0; $i < 97; $i++) {
-            $data['unknown' . $i] = $i;
+            $data['unknown'.$i] = $i;
         }
 
         return $data;
@@ -199,7 +199,7 @@ final class Scenarios
         for ($i = 0; $i < 30; $i++) {
             $data['items'][] = ($i % 3) === 2
                 ? $i
-                : ['street' => 'Street ' . $i, 'city' => 'City ' . $i];
+                : ['street' => 'Street '.$i, 'city' => 'City '.$i];
         }
 
         return $data;
@@ -218,7 +218,7 @@ final class Scenarios
                 }
             }
 
-            return ['name' => 'node-' . $depth, 'children' => $children];
+            return ['name' => 'node-'.$depth, 'children' => $children];
         };
         $data = ['name' => 'root', 'children' => []];
         for ($i = 0; $i < 6; $i++) {

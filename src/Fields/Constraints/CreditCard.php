@@ -12,7 +12,7 @@ final readonly class CreditCard implements NativeConstraint
 {
     public function validate(mixed $value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 
@@ -52,7 +52,7 @@ final readonly class CreditCard implements NativeConstraint
             }
 
             $sum += $d;
-            $alt = !$alt;
+            $alt = ! $alt;
         }
 
         return ($sum % 10) === 0;

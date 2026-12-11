@@ -99,21 +99,21 @@ final class ArraySpecValidator
         ?string $parentPath,
         string $fieldName,
     ): bool {
-        $basePath = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath . '.' . $fieldName;
+        $basePath = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath.'.'.$fieldName;
         $allValid = true;
 
         // A packed array has only the sequential integer keys 0, 1, 2, ...,
         // so both the list-form key check and the sequential-keys check pass
         // on every element and can be skipped
         $packed = array_is_list($value);
-        $checkKeys = ($spec->keyArms !== null || $spec->isSequence) && !($packed && $spec->keyArms === null);
-        $checkSequential = $spec->requireSequential && !$packed;
+        $checkKeys = ($spec->keyArms !== null || $spec->isSequence) && ! ($packed && $spec->keyArms === null);
+        $checkSequential = $spec->requireSequential && ! $packed;
         $sequentialIndex = 0;
 
         foreach ($value as $key => $element) {
             $elementName = (string) $key;
 
-            if ($checkKeys && !self::keyMatchesArms($key, $spec)) {
+            if ($checkKeys && ! self::keyMatchesArms($key, $spec)) {
                 $spec->keyExpected ??= $spec->keyArms !== null ? self::armsExpected($spec->keyArms, false) : 'integer';
 
                 ErrorMessages::addFieldError(
@@ -296,7 +296,7 @@ final class ArraySpecValidator
         if ($spec->isIntersection) {
             if (is_object($element)) {
                 foreach ($spec->arms as $arm) {
-                    if ($arm->class === null || !$element instanceof $arm->class) {
+                    if ($arm->class === null || ! $element instanceof $arm->class) {
                         return ['status' => 'invalid', 'value' => $element];
                     }
                 }
@@ -382,7 +382,7 @@ final class ArraySpecValidator
             // string for null, where the engine would write "1"/"" or
             // reject the null
             if (
-                !$configs->strict
+                ! $configs->strict
                 && ($arm->basicMask & Masks::STRING) !== 0
                 && ($arm->basicMask & (Masks::INT | Masks::FLOAT | Masks::BOOL)) === 0
             ) {
@@ -410,7 +410,7 @@ final class ArraySpecValidator
 
             // The boolean arm is last: only the spellings coerceBool()
             // knows coerce, never the engine's truthiness
-            if (!$configs->strict && ($arm->basicMask & Masks::BOOL) !== 0) {
+            if (! $configs->strict && ($arm->basicMask & Masks::BOOL) !== 0) {
                 $bool = Coercion::coerceBool($element);
 
                 if ($bool !== null) {
@@ -428,7 +428,7 @@ final class ArraySpecValidator
      */
     private static function buildForProperty(ReflectionProperty $property): ?Spec
     {
-        $cacheKey = $property->getDeclaringClass()->getName() . '::$' . $property->getName();
+        $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
 
         if (array_key_exists($cacheKey, self::$specCache)) {
             return self::$specCache[$cacheKey];
@@ -471,7 +471,7 @@ final class ArraySpecValidator
      */
     private static function buildSpecFromAttribute(ReflectionAttribute $attribute, ReflectionProperty $property): Spec
     {
-        $spec = new Spec();
+        $spec = new Spec;
         $name = $attribute->getName();
         $arguments = $attribute->getArguments();
 
@@ -530,7 +530,7 @@ final class ArraySpecValidator
         Sequence|Union|Intersection|Dict $object,
         ReflectionProperty $property,
     ): Spec {
-        $spec = new Spec();
+        $spec = new Spec;
 
         if ($object instanceof Dict) {
             $spec->keyArms = self::buildKeyArms($object->key, $property);
@@ -670,8 +670,10 @@ final class ArraySpecValidator
         // A $sorted value the constructor would reject must not be
         // silently ignored when read from a declaration
         if (
-            $sorted !== null && !is_string($sorted)
-            || is_string($sorted) && !in_array(strtolower($sorted), ['asc', 'desc'], true)
+            $sorted !== null
+            && ! is_string($sorted)
+            || is_string($sorted)
+            && ! in_array(strtolower($sorted), ['asc', 'desc'], true)
         ) {
             throw new \ValueError(sprintf(
                 'Attribute "%s" for property "%s" of class "%s" must declare $sorted as "asc", "ASC", "desc", "DESC" or null, %s given.',
@@ -786,10 +788,10 @@ final class ArraySpecValidator
             }
 
             if (
-                !$armValue instanceof Sequence
-                && !$armValue instanceof Union
-                && !$armValue instanceof Intersection
-                && !$armValue instanceof Dict
+                ! $armValue instanceof Sequence
+                && ! $armValue instanceof Union
+                && ! $armValue instanceof Intersection
+                && ! $armValue instanceof Dict
             ) {
                 throw new \ValueError(sprintf(
                     'Unsupported type "%s" in an Attributes\Strictify array type attribute.',
@@ -937,7 +939,7 @@ final class ArraySpecValidator
         $separator = strrpos($declaringClass, '\\');
 
         if ($separator !== false) {
-            $qualified = substr($declaringClass, 0, $separator + 1) . $name;
+            $qualified = substr($declaringClass, 0, $separator + 1).$name;
 
             if (Value::isResolvableClassName($qualified)) {
                 return $qualified;
@@ -954,11 +956,11 @@ final class ArraySpecValidator
 
         if (
             $separator !== false
-            && !str_starts_with($name, '\\')
+            && ! str_starts_with($name, '\\')
             && strcasecmp($name, 'self') !== 0
             && strcasecmp($name, 'parent') !== 0
         ) {
-            $qualified = substr($declaringClass, 0, $separator + 1) . $name;
+            $qualified = substr($declaringClass, 0, $separator + 1).$name;
 
             return new \ValueError(sprintf(
                 'Type "%s" for property "%s" of class "%s" could not be found: looked for "%s" and "%s".',
@@ -1034,7 +1036,7 @@ final class ArraySpecValidator
         $parts = [];
 
         foreach (Masks::BASIC_NAMES as [$mask, $name]) {
-            if (!($mask !== Masks::NULL && ($arm->basicMask & $mask) === $mask)) {
+            if (! ($mask !== Masks::NULL && ($arm->basicMask & $mask) === $mask)) {
                 continue;
             }
 
@@ -1068,9 +1070,9 @@ final class ArraySpecValidator
         $value = self::armsExpected($spec->arms, $spec->isIntersection);
 
         if ($spec->keyArms === null) {
-            return 'array<' . $value . '>';
+            return 'array<'.$value.'>';
         }
 
-        return 'array<' . self::armsExpected($spec->keyArms, false) . ', ' . $value . '>';
+        return 'array<'.self::armsExpected($spec->keyArms, false).', '.$value.'>';
     }
 }

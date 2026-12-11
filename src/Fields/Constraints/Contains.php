@@ -28,7 +28,7 @@ final readonly class Contains implements NativeConstraint
     {
         if (is_string($value)) {
             foreach ($this->values as $needle) {
-                if (!str_contains($value, (string) $needle)) {
+                if (! str_contains($value, (string) $needle)) {
                     return false;
                 }
             }
@@ -50,7 +50,7 @@ final readonly class Contains implements NativeConstraint
                     break;
                 }
 
-                if (!$found) {
+                if (! $found) {
                     return false;
                 }
             }
