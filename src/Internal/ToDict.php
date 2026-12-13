@@ -47,13 +47,19 @@ final class ToDict
         bool $includeSensitive,
         bool $useAlias,
         string $mode = 'json',
+        bool $includeNulls = true,
     ): array {
+        return self::serializeWith($model, new ToDictOptions($includeSensitive, $includeNulls, $useAlias, $mode));
+    }
+
+    private static function serializeWith(BaseModel $model, ToDictOptions $options): array
+    {
         DepthGuard::enter(context: 'serialization');
 
         try {
             $class = $model::class;
             $configs = ResolvedConfigs::resolve($class);
-            $generator = $useAlias ? $configs->aliasGenerator : null;
+            $generator = $options->useAlias ? $configs->aliasGenerator : null;
 
             $result = [];
             $declared = [];
@@ -61,7 +67,7 @@ final class ToDict
             foreach (self::entries($class, $generator) as $entry) {
                 $declared[$entry['name']] = true;
 
-                if ($entry['sensitive'] && ! $includeSensitive) {
+                if ($entry['sensitive'] && ! $options->includeSensitive) {
                     continue;
                 }
 
@@ -84,11 +90,17 @@ final class ToDict
                     $value = $property->getValue($model);
                 }
 
-                $key = $useAlias ? $entry['fieldName'] : $name;
-                $result[$key] = self::serializeValue($value, $includeSensitive, $useAlias, $mode, $property);
+                // Null values are dropped unless requested, like a
+                // #[Sensitive] field
+                if (! $options->keepsNulls() && $value === null) {
+                    continue;
+                }
+
+                $key = $options->useAlias ? $entry['fieldName'] : $name;
+                $result[$key] = self::serializeValue($value, $options, $property);
             }
 
-            return self::withDynamicProperties($model, $result, $declared, $includeSensitive, $useAlias, $mode);
+            return self::withDynamicProperties($model, $result, $declared, $options);
         } finally {
             DepthGuard::leave();
         }
@@ -101,35 +113,25 @@ final class ToDict
      * with the owning property so its #[DateTime] format and timezone reach
      * the dates of a list, else convert in json mode and copy in php mode.
      */
-    private static function serializeValue(
-        mixed $value,
-        bool $includeSensitive,
-        bool $useAlias,
-        string $mode,
-        ?ReflectionProperty $property,
-    ): mixed {
+    private static function serializeValue(mixed $value, ToDictOptions $options, ?ReflectionProperty $property): mixed
+    {
         DepthGuard::enter(context: 'serialization');
 
         try {
-            return self::convertValue($value, $includeSensitive, $useAlias, $mode, $property);
+            return self::convertValue($value, $options, $property);
         } finally {
             DepthGuard::leave();
         }
     }
 
-    private static function convertValue(
-        mixed $value,
-        bool $includeSensitive,
-        bool $useAlias,
-        string $mode,
-        ?ReflectionProperty $property,
-    ): mixed {
+    private static function convertValue(mixed $value, ToDictOptions $options, ?ReflectionProperty $property): mixed
+    {
         if ($value instanceof \DateTimeInterface) {
-            return $mode === 'php' ? $value : self::formatDateTime($value, $property);
+            return $options->isPhpMode() ? $value : self::formatDateTime($value, $property);
         }
 
         if ($value instanceof \UnitEnum) {
-            if ($mode === 'php') {
+            if ($options->isPhpMode()) {
                 return $value;
             }
 
@@ -137,31 +139,32 @@ final class ToDict
         }
 
         if ($value instanceof BaseModel) {
-            return self::serialize($value, $includeSensitive, $useAlias, $mode);
+            return self::serializeWith($value, $options);
         }
 
         if (is_array($value)) {
+            // Null elements are always kept, so a list keeps its shape
             $result = [];
 
             foreach ($value as $key => $element) {
-                $result[$key] = self::serializeValue($element, $includeSensitive, $useAlias, $mode, $property);
+                $result[$key] = self::serializeValue($element, $options, $property);
             }
 
             return $result;
         }
 
-        if ($mode === 'php') {
+        if ($options->isPhpMode()) {
             return $value;
         }
 
-        return self::toJsonValue($value, $includeSensitive, $useAlias, $mode);
+        return self::toJsonValue($value, $options);
     }
 
     /**
      * Converts a non-model scalar or object into its json-ready form,
      * rejecting the values json_encode() cannot represent.
      */
-    private static function toJsonValue(mixed $value, bool $includeSensitive, bool $useAlias, string $mode): mixed
+    private static function toJsonValue(mixed $value, ToDictOptions $options): mixed
     {
         if (is_float($value) && ! is_finite($value)) {
             $rendered = match (true) {
@@ -189,7 +192,7 @@ final class ToDict
         }
 
         if ($value instanceof \JsonSerializable) {
-            return self::serializeValue($value->jsonSerialize(), $includeSensitive, $useAlias, $mode, null);
+            return self::serializeValue($value->jsonSerialize(), $options, null);
         }
 
         if ($value instanceof \Stringable) {
@@ -202,7 +205,7 @@ final class ToDict
             $result = [];
 
             foreach (get_object_vars($value) as $key => $element) {
-                $result[$key] = self::serializeValue($element, $includeSensitive, $useAlias, $mode, null);
+                $result[$key] = self::serializeValue($element, $options, null);
             }
 
             return $result;
@@ -255,16 +258,18 @@ final class ToDict
         BaseModel $model,
         array $result,
         array $declared,
-        bool $includeSensitive,
-        bool $useAlias,
-        string $mode,
+        ToDictOptions $options,
     ): array {
         foreach (get_object_vars($model) as $name => $value) {
             if (array_key_exists($name, $declared) || array_key_exists($name, $result)) {
                 continue;
             }
 
-            $result[$name] = self::serializeValue($value, $includeSensitive, $useAlias, $mode, null);
+            if (! $options->keepsNulls() && $value === null) {
+                continue;
+            }
+
+            $result[$name] = self::serializeValue($value, $options, null);
         }
 
         return $result;

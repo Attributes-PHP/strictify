@@ -10,6 +10,7 @@ use Attributes\Strictify\Fields\Sequence;
 use ReflectionClass;
 use ReflectionIntersectionType;
 use ReflectionProperty;
+use ReflectionType;
 use ReflectionUnionType;
 
 /**
@@ -301,13 +302,33 @@ final class TypeHintValidator
             return self::$planCache[$cacheKey];
         }
 
+        return self::$planCache[$cacheKey] = self::compile(
+            $property->getType(),
+            $property->getDeclaringClass()->getName(),
+        );
+    }
+
+    /**
+     * Compiles a type hint that belongs to no property, like the type hint of
+     * a call() parameter. Nothing owns the plan, so it is not cached.
+     */
+    public static function planForType(?ReflectionType $type, ?string $scopeClass): TypePlan
+    {
+        return self::compile($type, $scopeClass);
+    }
+
+    /**
+     * Compiles a type hint into a plan. $scopeClass resolves the `self` and
+     * `parent` arms.
+     */
+    private static function compile(?ReflectionType $type, ?string $scopeClass): TypePlan
+    {
         $plan = new TypePlan;
-        $type = $property->getType();
 
         if ($type === null) {
             $plan->untyped = true;
 
-            return self::$planCache[$cacheKey] = $plan;
+            return $plan;
         }
 
         $plan->nullable = $type->allowsNull();
@@ -323,7 +344,7 @@ final class TypeHintValidator
                 $members = [];
 
                 foreach ($arm->getTypes() as $member) {
-                    $members[] = self::resolveClassName($member->getName(), $property);
+                    $members[] = self::resolveClassName($member->getName(), $scopeClass);
                 }
 
                 // An unresolvable member can never match, so the whole
@@ -355,7 +376,7 @@ final class TypeHintValidator
             }
 
             $singleNamed = $singleNamed === null ? $name : $singleNamed;
-            $class = self::resolveClassName($name, $property);
+            $class = self::resolveClassName($name, $scopeClass);
 
             if ($class !== null) {
                 $flags = self::classFlags($class);
@@ -371,7 +392,7 @@ final class TypeHintValidator
             $plan->singleBaseModel = $plan->classes !== [] && $plan->classes[0]['baseModel'];
         }
 
-        return self::$planCache[$cacheKey] = $plan;
+        return $plan;
     }
 
     /**
@@ -412,18 +433,22 @@ final class TypeHintValidator
     }
 
     /**
-     * Resolves a type-hint class name against the declaring class.
+     * Resolves a type-hint class name against the declaring scope.
      */
-    private static function resolveClassName(string $name, ReflectionProperty $property): ?string
+    private static function resolveClassName(string $name, ?string $scopeClass): ?string
     {
         if (strcasecmp($name, 'self') === 0) {
-            return $property->getDeclaringClass()->getName();
+            return $scopeClass;
         }
 
         if (strcasecmp($name, 'parent') === 0) {
-            $parent = $property->getDeclaringClass()->getParentClass();
+            if ($scopeClass === null) {
+                return null;
+            }
 
-            return $parent === false ? null : $parent->getName();
+            $parent = get_parent_class($scopeClass);
+
+            return $parent === false ? null : $parent;
         }
 
         $name = ltrim($name, '\\');

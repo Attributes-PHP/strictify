@@ -26,7 +26,7 @@ it('Alias is a valid PHP Attribute for class properties', function () {
 });
 
 it('Alias is a valid PHP Attribute for function parameters', function () {
-    $reflection = new ReflectionFunction(test_function_with_alias(...));
+    $reflection = new ReflectionFunction(fn (#[Alias('email_address')] string $email) => $email);
     $allParameters = $reflection->getParameters();
     $allAttributes = $allParameters[0]->getAttributes();
     $instance = $allAttributes[0]->newInstance();
@@ -40,11 +40,6 @@ class TestClassWithAliasProperty
 {
     #[Alias('user_name')]
     public string $name;
-}
-
-function test_function_with_alias(#[Alias('email_address')] string $email)
-{
-    return $email;
 }
 
 describe('Alias resolution rules', function () {

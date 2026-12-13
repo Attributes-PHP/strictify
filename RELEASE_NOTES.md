@@ -2,6 +2,107 @@
 
 ## Unreleased
 
+### `Container` dependencies
+
+`Attributes\Strictify\Container`: the dependency source `call()` accepts in place of a plain array. It takes the definitions in its constructor, resolves a definition by field name or by position, invokes a `#[Depends]` closure to build the value it holds, and throws `NotFoundException` for a definition it does not have.
+
+```php
+$container = new Container(['logger' => #[Depends] fn (): Logger => new Logger()]);
+
+call('ship', [], $container);
+```
+
+- `Container::get()` receives the declaration behind the id it resolves: a `ReflectionParameter` for a `call()` parameter, a `ReflectionProperty` for a model property. The signature is `get(string|int $id, ReflectionParameter|ReflectionProperty $reflection): mixed`, so a subclass can read `$reflection->getAttributes()` and pick the definition from a marker such as `#[Inject('db')]` instead of the field name.
+
+  ```php
+  public function get(string|int $id, ReflectionParameter|ReflectionProperty $reflection): mixed
+  {
+      foreach ($reflection->getAttributes(Inject::class) as $attribute) {
+          $id = $attribute->newInstance()->id;
+      }
+
+      return parent::get($id, $reflection);
+  }
+  ```
+
+- A model hydrated by `call()` resolves the properties its payload leaves empty from the `Container` of that call. The container is asked with the `ReflectionProperty` of the field, so a nested model or a service can hydrate without being part of the payload. The payload always wins, and the container applies for the whole run, nested models included. `validate()` itself takes no container: the wiring belongs to the `call()` run.
+
+  ```php
+  class User extends BaseModel
+  {
+      public string $name;
+
+      public Address $address;
+  }
+
+  call('register', ['user' => ['name' => 'Andre']], new Container(['address' => ['city' => 'Lisbon']]));
+  // $user->address->city === 'Lisbon'
+  ```
+
+- **BC note:** `call()` no longer accepts an `ArrayAccess` as `$dependencies`; pass a `Container` instead. The third argument is now `array|Container`, so every array call keeps working. An `ArrayObject` or a custom `ArrayAccess` container throws a `TypeError`.
+
+- `Exceptions\NotFoundException` is new: `Container::get()` throws it when it holds no definition for the id. `call()` catches it to fall back to the declared default and then to its own `Field is required` / `Must be <class>` errors, so an absent definition never changes the shape of a payload. It extends `\Exception` and implements `StrictifyThrowable`.
+
+### `toDict()` nulls
+
+`BaseModel::toDict()` gains a `$includeNulls` parameter: `toDict(bool $includeSensitive = false, bool $useAlias = false, string $mode = 'json', bool $includeNulls = true): array`. Nulls are kept by default. Set it to `false` to drop every null field from the output. The flag propagates into nested models. Null array elements are always kept, so a list keeps its shape.
+
+```php
+$user->toDict();                    // ['name' => 'John', 'nickname' => null]
+$user->toDict(includeNulls: false); // ['name' => 'John']
+```
+
+### `CallConfigs`
+
+`Attributes\Strictify\CallConfigs`: the options of a `call()` target, declared on the function, the method or the closure itself. It takes five options — `aliasGenerator`, `strToLower`, `strToUpper`, `stripWhitespace` and `strict` — and applies each one to the parameters the way `ModelConfigs` applies it to the properties of a model: a parameter reads its key from the generated name, keeps its `#[Alias]` when it declares one, and hands over the normalized string. `extra` and `stopAtFirstError` describe a model payload as a whole and stay with `ModelConfigs`, so `#[CallConfigs(extra: 'forbid')]` reports `Unknown named parameter $extra`. `ModelConfigs` targets a class alone; a callable takes `CallConfigs`.
+
+```php
+#[CallConfigs(stripWhitespace: true, strToLower: true)]
+function greet(string $name): string { return "Hello {$name}"; }
+
+call('greet', ['name' => '  ANDRE  ']); // Hello andre
+```
+
+- **BC note:** a scalar parameter of a `call()` target is strict by default, like a model: `'30'` no longer reaches an `int` parameter as `30`. Declare `#[CallConfigs(strict: false)]` on the callable to keep the coercion. The check covers `bool`, `int`, `float` and `string` hints, their unions included, and any payload the corresponding property could not take either.
+
+  ```php
+  call(fn (int $age) => $age, ['age' => '30']);
+  // ValidationException: ['age' => ['Must be integer']]
+  ```
+
+- **BC note:** `ConfigAwareConstraint::setConfigs()` replaces `setModelConfigs()` and declares `ModelConfigs|CallConfigs $configs`. An implementation typed `ModelConfigs` alone no longer satisfies the interface. The constraint receives the configs of what it is declared on: the `ModelConfigs` of the model for a property, and the `CallConfigs` of the callable for a `call()` parameter, so both paths read the options the same way.
+
+### `call()` parameter constraints
+
+`call()` applies the constraint attributes declared on a parameter: built-in and userland constraints alike run on the value the parameter receives, in declaration order. A failure reports under the parameter's field name, the `#[Alias]` name included. The constraints reach every source of the value, and each leftover entry of a variadic parameter.
+
+```php
+function withdraw(#[Positive] int $amount): int { return $amount; }
+
+call('withdraw', ['amount' => -5]);
+// ValidationException: ['amount' => ['Must be a positive number']]
+```
+
+- A constraint argument on a parameter that can never be satisfied throws `InvalidBaseModelException` naming the callable and the parameter, like the property of a model: `Attribute "...$amount of withdraw(): ...`.
+
+- `#[Sensitive]` is accepted on a parameter of a `call()` target, where it redacts like `#[\SensitiveParameter]`: `{value}` renders as `***` in a constraint message, and a missing value is reported positionally. Only `#[\SensitiveParameter]` reaches the stack trace, since the engine alone substitutes a `SensitiveParameterValue`.
+
+  ```php
+  function login(#[Sensitive] string $password): void {}
+
+  call('login', [], []);
+  // CallException: No value provided for parameter 1 of login().
+  ```
+
+### Missing parameter values in `call()`
+
+**BC note:** a parameter of a `call()` target left without a value is a field error, not a `CallException`. `call()` throws a `ValidationException` carrying the parameter under its field name, so one handler and one response shape cover a parameter whichever way it fails. The error uses the `required` catalogue key, so an `ErrorTranslator` translates it like every other error. A parameter with a declared default keeps its default. A `#[\SensitiveParameter]` keeps the `CallException` with its positionally worded message (`No value provided for parameter 2 of f().`), since a field name would disclose the parameter.
+
+```php
+call(fn (int $id) => $id, []);
+// ValidationException: ['id' => ['Field is required']]
+```
+
 ### Missing hint classes in every type-hint shape
 
 A union, intersection or DNF type hint reports every class arm that does not exist. The parameter fails before the callable runs, instead of passing the raw payload and letting the engine raise a `TypeError` on a library line. A nullable hint still accepts `null` and reports the missing class only for a non-null value.

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Fields;
 
+use Attributes\Strictify\CallConfigs;
 use Attributes\Strictify\ModelConfigs;
 
 interface ConfigAwareConstraint extends Constraint
 {
-    public function setModelConfigs(ModelConfigs $configs): void;
+    public function setConfigs(ModelConfigs|CallConfigs $configs): void;
 }
