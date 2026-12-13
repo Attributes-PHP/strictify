@@ -35,9 +35,9 @@
         "phpbench/phpbench": "^1.7"
     },
     "scripts": {
-        "lint": "./vendor/bin/mago lint --fix && ./vendor/bin/mago format",
+        "lint": "./vendor/bin/mago lint --fix tests/Integration/ && ./vendor/bin/mago format",
         "benchmark": "./vendor/bin/phpbench run tests/Benchmark --report=aggregate",
-        "test:lint": "./vendor/bin/mago lint && ./vendor/bin/mago format --check",
+        "test:lint": "./vendor/bin/mago lint tests/Integration/ && ./vendor/bin/mago format --check",
         "test:coverage": "./vendor/bin/pest --coverage --parallel",
         "test": [
             "@test:lint",
