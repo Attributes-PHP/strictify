@@ -52,6 +52,7 @@ use Attributes\Strictify\Fields\Sequence;
 use Attributes\Strictify\Fields\Union;
 use Attributes\Strictify\Type;
 use ReflectionAttribute;
+use ReflectionParameter;
 use ReflectionProperty;
 
 /**
@@ -137,13 +138,42 @@ final class Constraints
             return self::$constraintCache[$cacheKey];
         }
 
+        $target = sprintf('%s::$%s', $property->getDeclaringClass()->getName(), $property->getName());
+
+        return self::$constraintCache[$cacheKey] = self::instantiateAll($property->getAttributes(), $target);
+    }
+
+    /**
+     * The constraint attributes of a call() parameter, instantiated for one
+     * call. A parameter has no compiled plan to own the instances, so they are
+     * built on every call, the way the extension builds them per invocation.
+     *
+     * @return list<object>
+     */
+    public static function ofParameter(ReflectionParameter $parameter, string $callable): array
+    {
+        $target = sprintf('parameter $%s of %s()', $parameter->getName(), $callable);
+
+        return self::instantiateAll($parameter->getAttributes(), $target);
+    }
+
+    /**
+     * Instantiates the constraint attributes of a declaration, in declaration
+     * order. Non-constraint attributes (Alias, ErrorMessage, Sensitive, the
+     * array type-hint attributes) are skipped.
+     *
+     * @param  array<ReflectionAttribute<object>>  $attributes
+     * @return list<object>
+     */
+    private static function instantiateAll(array $attributes, string $target): array
+    {
         $constraints = [];
 
-        foreach ($property->getAttributes() as $attribute) {
+        foreach ($attributes as $attribute) {
             $name = $attribute->getName();
 
             if (in_array($name, self::BUILTIN, true) || $name === Union::class) {
-                $constraints[] = self::instantiateBuiltin($attribute, $property);
+                $constraints[] = self::instantiateBuiltin($attribute, $target);
 
                 continue;
             }
@@ -155,7 +185,7 @@ final class Constraints
             }
         }
 
-        return self::$constraintCache[$cacheKey] = $constraints;
+        return $constraints;
     }
 
     /**
@@ -167,7 +197,7 @@ final class Constraints
      * no-op (inverted or NAN bounds, empty value lists, a pattern that
      * does not compile, an empty domain list).
      */
-    private static function instantiateBuiltin(ReflectionAttribute $attribute, ReflectionProperty $property): object
+    private static function instantiateBuiltin(ReflectionAttribute $attribute, string $target): object
     {
         try {
             $instance = $attribute->newInstance();
@@ -180,10 +210,9 @@ final class Constraints
 
             if ($reason !== null) {
                 throw new InvalidBaseModelException(sprintf(
-                    'Attribute "%s" on %s::$%s: %s',
+                    'Attribute "%s" on %s: %s',
                     $attribute->getName(),
-                    $property->getDeclaringClass()->getName(),
-                    $property->getName(),
+                    $target,
                     $reason,
                 ));
             }
@@ -196,10 +225,9 @@ final class Constraints
 
             if ($reason !== null) {
                 throw new InvalidBaseModelException(sprintf(
-                    'Attribute "%s" on %s::$%s: %s',
+                    'Attribute "%s" on %s: %s',
                     $attribute->getName(),
-                    $property->getDeclaringClass()->getName(),
-                    $property->getName(),
+                    $target,
                     $reason,
                 ));
             }
@@ -494,7 +522,7 @@ final class Constraints
 
         if ($constraint instanceof Constraint) {
             if ($constraint instanceof ConfigAwareConstraint) {
-                $constraint->setModelConfigs($configs->toModelConfigs());
+                $constraint->setConfigs($configs->toModelConfigs());
             }
 
             if ($constraint->validate($value)) {
@@ -522,6 +550,76 @@ final class Constraints
         [$key, $expected] = $constraint->error($value);
 
         ErrorMessages::addFieldError($key, $parentPath, $fieldName, $property, $value, $errors, $expected);
+
+        return false;
+    }
+
+    /**
+     * Runs one constraint against the value of a call() parameter. A parameter
+     * has no owning property, so the configs of the callable stand in for the
+     * ModelConfigs of a model and a #[\SensitiveParameter] or #[Sensitive]
+     * parameter redacts the {value} placeholder like a #[Sensitive] property.
+     *
+     * Unlike a property, a null parameter value still reaches the constraints:
+     * a nullable hint accepts it, and a constraint of the parameter decides
+     * what it means.
+     */
+    public static function runParameter(
+        object $constraint,
+        mixed &$value,
+        ParameterContext $context,
+        array &$errors,
+    ): bool {
+        $fieldName = $context->fieldName;
+
+        if ($constraint instanceof Union) {
+            if ($constraint->validateScalar($value, $context->configs->strict, $context->plan)) {
+                return true;
+            }
+
+            ErrorMessages::addFieldError(
+                ErrorMessages::UNION,
+                null,
+                $fieldName,
+                null,
+                $value,
+                $errors,
+                $constraint->armsExpected(),
+                $context->sensitive,
+            );
+
+            return false;
+        }
+
+        if ($constraint instanceof Constraint) {
+            if ($constraint instanceof ConfigAwareConstraint) {
+                $constraint->setConfigs($context->configs->toCallConfigs());
+            }
+
+            if ($constraint->validate($value)) {
+                return true;
+            }
+
+            ErrorMessages::addCustomMessage(
+                $constraint->message(),
+                null,
+                $fieldName,
+                null,
+                $value,
+                $errors,
+                $context->sensitive,
+            );
+
+            return false;
+        }
+
+        if ($constraint->validate($value)) {
+            return true;
+        }
+
+        [$key, $expected] = $constraint->error($value);
+
+        ErrorMessages::addFieldError($key, null, $fieldName, null, $value, $errors, $expected, $context->sensitive);
 
         return false;
     }

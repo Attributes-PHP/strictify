@@ -128,6 +128,64 @@ it('toDict skips private/protected properties', function () {
     expect($model->toDict())->toBe(['public' => true]);
 });
 
+describe('toDict nulls', function () {
+    it('keeps null values by default and drops them with includeNulls: false', function () {
+        $model = new class extends BaseModel {
+            public ?string $nick = null;
+            public string $name = 'andre';
+        };
+
+        expect($model->toDict())->toBe(['nick' => null, 'name' => 'andre']);
+        expect($model->toDict(includeNulls: false))->toBe(['name' => 'andre']);
+        // the fourth positional argument is $includeNulls
+        expect($model->toDict(false, false, 'json', false))->toBe(['name' => 'andre']);
+        // php mode drops them too
+        expect($model->toDict(mode: 'php', includeNulls: false))->toBe(['name' => 'andre']);
+    });
+
+    it('drops nulls of nested models under both key styles', function () {
+        $inner = new class extends BaseModel {
+            public ?string $note = null;
+
+            #[Alias('public_label')]
+            public string $label = 'x';
+        };
+
+        $model = new class extends BaseModel {
+            public BaseModel $inner;
+
+            public ?int $age = null;
+        };
+        $model->inner = $inner;
+
+        expect($model->toDict())->toBe(['inner' => ['note' => null, 'label' => 'x'], 'age' => null]);
+        expect($model->toDict(includeNulls: false))->toBe(['inner' => ['label' => 'x']]);
+        expect($model->toDict(includeNulls: false, useAlias: true))->toBe(['inner' => ['public_label' => 'x']]);
+    });
+
+    it('drops a null dynamic property stored by extra: allow', function () {
+        $model = new
+            #[\AllowDynamicProperties]
+            #[ModelConfigs(extra: 'allow')]
+            class extends BaseModel {
+                public string $name;
+            };
+
+        $result = validate(['name' => 'John', 'junk' => null], $model);
+
+        expect($result->toDict())->toBe(['name' => 'John', 'junk' => null]);
+        expect($result->toDict(includeNulls: false))->toBe(['name' => 'John']);
+    });
+
+    it('keeps null elements of an array, so a list keeps its shape', function () {
+        $model = new class extends BaseModel {
+            public array $tags = ['a', null, 'b'];
+        };
+
+        expect($model->toDict(includeNulls: false))->toBe(['tags' => ['a', null, 'b']]);
+    });
+});
+
 it('toDict round-trips through validate', function () {
     $model = new class extends BaseModel {
         public string $name;

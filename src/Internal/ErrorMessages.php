@@ -272,9 +272,11 @@ final class ErrorMessages
         mixed $value,
         array &$errors,
         ?string $expectedOverride = null,
+        bool $sensitive = false,
     ): void {
         $template = self::template($type, $property);
-        $message = self::replacePlaceholders($template, $fieldName, $value, $property, $expectedOverride);
+        $valueString = $sensitive || self::isSensitive($property) ? self::SENSITIVE_MASK : Value::toString($value);
+        $message = self::replacePlaceholders($template, $fieldName, $valueString, $property, $expectedOverride);
         $path = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath.'.'.$fieldName;
 
         $errors[$path][] = $message;
@@ -286,10 +288,20 @@ final class ErrorMessages
     public static function addExtraError(?string $parentPath, string $key, mixed $value, array &$errors): void
     {
         $template = self::translate(self::EXTRA, self::DEFAULTS[self::EXTRA]);
-        $message = self::replacePlaceholders($template, $key, $value, null, '');
+        $message = self::replacePlaceholders($template, $key, Value::toString($value), null, '');
         $path = $parentPath === null || $parentPath === '' ? $key : $parentPath.'.'.$key;
 
         $errors[$path][] = $message;
+    }
+
+    /**
+     * Adds a "required" error for a field that has no owning property, like a
+     * call() parameter left without a value. It uses the same catalogue key
+     * as a model property, so an ErrorTranslator translates it too.
+     */
+    public static function addRequiredError(string $fieldName, array &$errors): void
+    {
+        self::addFieldError(self::REQUIRED, null, $fieldName, null, null, $errors);
     }
 
     /**
@@ -303,8 +315,10 @@ final class ErrorMessages
         ?ReflectionProperty $property,
         mixed $value,
         array &$errors,
+        bool $sensitive = false,
     ): void {
-        $message = self::replacePlaceholders($template, $fieldName, $value, $property, null);
+        $valueString = $sensitive || self::isSensitive($property) ? self::SENSITIVE_MASK : Value::toString($value);
+        $message = self::replacePlaceholders($template, $fieldName, $valueString, $property, null);
         $path = $parentPath === null || $parentPath === '' ? $fieldName : $parentPath.'.'.$fieldName;
 
         $errors[$path][] = $message;
@@ -549,26 +563,28 @@ final class ErrorMessages
 
     /**
      * Substitutes the {field}, {value} and {expected} placeholders of an
-     * error message template in a single pass. {value} renders the mask for
-     * #[Sensitive] properties.
+     * error message template in a single pass. $valueString is already
+     * rendered, and already masked for a sensitive field.
      */
     private static function replacePlaceholders(
         string $template,
         string $fieldName,
-        mixed $value,
+        string $valueString,
         ?ReflectionProperty $property,
         ?string $expectedOverride,
     ): string {
         $expected = $expectedOverride;
 
         if ($expected === null && str_contains($template, '{expected}')) {
-            $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
-            $type = $property->getType();
+            if ($property === null) {
+                $expected = '';
+            } else {
+                $cacheKey = $property->getDeclaringClass()->getName().'::$'.$property->getName();
+                $type = $property->getType();
 
-            $expected = self::$expectedCache[$cacheKey] ??= $type === null ? 'mixed' : self::expectedForHint($type);
+                $expected = self::$expectedCache[$cacheKey] ??= $type === null ? 'mixed' : self::expectedForHint($type);
+            }
         }
-
-        $valueString = self::isSensitive($property) ? self::SENSITIVE_MASK : Value::toString($value);
 
         $replacements = [
             '{field}' => $fieldName,

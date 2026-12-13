@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify;
 
-use ArrayAccess;
 use Attributes\Strictify\Internal\DepthGuard;
 use Attributes\Strictify\Internal\Hydrator;
 
@@ -46,20 +45,30 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
  * exist is reported as a field error, one message per missing class arm of a
  * union, intersection or DNF hint; a nullable hint still accepts null and
  * reports its missing classes only for a non-null value.
- * $dependencies may be a plain array or any ArrayAccess container; keys no
- * parameter asks for are ignored, and a dependency holding a closure tagged
- * #[Depends] is a factory: it is called and its result injected, while any
- * other value, an untagged closure included, is injected as it is.
+ * The value of a parameter follows the #[CallConfigs] of the callable the way
+ * a model property follows the ModelConfigs of its class: the string
+ * normalizations, the alias generator and the strict/loose mode apply, and
+ * the constraint attributes the parameter declares run on the value it takes.
+ * A parameter left without a value is a field error under its field name, and
+ * a #[\SensitiveParameter] or #[Sensitive] parameter keeps its value out of
+ * every message call() renders.
+ *
+ * $dependencies may be a plain array or a Container; keys no parameter asks
+ * for are ignored, and a dependency holding a closure tagged #[Depends] is a
+ * factory: it is called and its result injected, while any other value, an
+ * untagged closure included, is injected as it is. The Container of a call
+ * also answers for the properties of a model the call hydrates, and receives
+ * the declaration behind every id it resolves.
  *
  * $maxDepth applies to the validation of the model arguments (default 512).
  *
- * @throws Exceptions\CallException when a required parameter has no value
- * @throws Exceptions\ValidationException when a model parameter fails validation
+ * @throws Exceptions\CallException when a required sensitive parameter has no value
+ * @throws Exceptions\ValidationException when a parameter fails validation
  */
 function call(
     string|callable $function,
     array $params,
-    array|ArrayAccess $dependencies = [],
+    array|Container $dependencies = [],
     int $maxDepth = DepthGuard::DEFAULT_LIMIT,
 ): mixed {
     if ($maxDepth < 1) {

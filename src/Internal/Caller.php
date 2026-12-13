@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Internal;
 
-use ArrayAccess;
 use Attributes\Strictify\BaseModel;
-use Attributes\Strictify\Depends;
+use Attributes\Strictify\Container;
 use Attributes\Strictify\Exceptions\CallException;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
 use Attributes\Strictify\Exceptions\ValidationException;
 use Attributes\Strictify\Fields\Alias;
+use Attributes\Strictify\Fields\Sensitive;
+use Attributes\Strictify\Fields\Union;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
 use ReflectionIntersectionType;
 use ReflectionMethod;
 use ReflectionParameter;
+use ReflectionType;
 use ReflectionUnionType;
 
 /**
@@ -30,16 +32,20 @@ use ReflectionUnionType;
  *   positional dependency.
  *
  * A parameter carrying #[Alias] reads its entries and reports its errors under
- * the alias name instead of its own. A parameter whose type hint names a
- * class that does not exist can never be satisfied and is reported as a field
- * error, one message per missing class arm of a union, intersection or DNF
- * hint; a nullable hint still accepts null and reports them only for a
- * non-null value. A union hint with exactly one BaseModel arm hydrates that
- * model from an array payload and passes any other payload through untouched.
- * Keys of the dependencies source that no parameter asks for are
- * ignored, and a dependency holding a closure tagged #[Depends] is a factory:
- * it is called and its result is injected; any other value, an untagged
- * closure included, is injected as it is.
+ * the alias name instead of its own; without one, the #[CallConfigs]
+ * aliasGenerator of the callable derives the name from the parameter name.
+ * The value of a parameter follows the #[CallConfigs] of the callable the way
+ * a model property follows the ModelConfigs of its class: the string
+ * normalizations run first, then the type hint (strict by default, loose when
+ * the callable asks for it) and finally the constraint attributes the
+ * parameter declares.
+ *
+ * A parameter whose type hint names a class that does not exist can never be
+ * satisfied and is reported as a field error, one message per missing class
+ * arm of a union, intersection or DNF hint; a nullable hint still accepts
+ * null and reports them only for a non-null value. A union hint with exactly
+ * one BaseModel arm hydrates that model from an array payload and passes any
+ * other payload through untouched.
  *
  * @internal
  */
@@ -47,51 +53,60 @@ final class Caller
 {
     /**
      * @param  array<string|int, mixed>  $params
-     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     * @param  array<int|string, mixed>|Container  $dependencies
      */
-    public static function call(string|callable $function, array $params, array|ArrayAccess $dependencies): mixed
+    public static function call(string|callable $function, array $params, array|Container $dependencies): mixed
+    {
+        return Dependencies::withContainer(
+            $dependencies instanceof Container ? $dependencies : null,
+            static fn (): mixed => self::dispatch($function, $params, $dependencies),
+        );
+    }
+
+    /**
+     * Builds the argument list and invokes the callable, with the container of
+     * the run already installed for the models it hydrates.
+     *
+     * @param  array<string|int, mixed>  $params
+     * @param  array<int|string, mixed>|Container  $dependencies
+     */
+    private static function dispatch(string|callable $function, array $params, array|Container $dependencies): mixed
     {
         $reflection = self::reflect($function);
         $isInternal = $reflection->isInternal();
+        $configs = ResolvedCallConfigs::resolve($reflection);
+        $sources = new CallSources($params, $dependencies);
 
         $arguments = [];
-        $paramsCursor = 0;
-        $dependenciesCursor = 0;
         $gap = false;
 
-        foreach ($reflection->getParameters() as $parameter) {
+        $parameters = $reflection->getParameters();
+        $variadic = $reflection->isVariadic() ? $parameters[count($parameters) - 1] : null;
+        $variadicContext = null;
+
+        if ($variadic !== null && ! $isInternal) {
+            $variadicContext = self::context($variadic, $reflection, $configs);
+        }
+
+        foreach ($parameters as $parameter) {
             if ($parameter->isVariadic()) {
                 break;
             }
 
             // Internal functions name their parameters inconsistently across
-            // versions, so they are only matched positionally.
-            $name = $isInternal ? null : $parameter->getName();
-            $fieldName = $name;
+            // versions, so they are only matched positionally and never
+            // checked against a hint or a constraint.
+            $context = $isInternal ? null : self::context($parameter, $reflection, $configs);
 
-            $hint = null;
-
-            if (! $isInternal) {
-                // The #[Alias] name when the parameter carries one, its own
-                // name otherwise: the field name it reads its payload from and
-                // the prefix of its error paths.
-                $fieldName = self::fieldName($parameter, $name, $reflection);
-
+            if ($context !== null) {
                 $hint = self::resolveHint($parameter);
 
                 if ($hint['unsatisfiable'] && ! $hint['nullable']) {
-                    self::throwMissingClasses($parameter, $fieldName, $hint['missing'], $reflection);
+                    self::throwMissingClasses($context, $hint['missing']);
                 }
 
                 if ($hint['model'] !== null) {
-                    $modelArgument = self::modelArgument(
-                        $hint['model'],
-                        $hint['fromUnion'],
-                        $fieldName,
-                        $params,
-                        $dependencies,
-                        $paramsCursor,
-                    );
+                    $modelArgument = self::modelArgument($hint['model'], $hint['fromUnion'], $context, $sources);
 
                     if ($modelArgument !== null) {
                         $arguments = self::append($arguments, $modelArgument['value'], $parameter, $gap);
@@ -99,51 +114,57 @@ final class Caller
                         continue;
                     }
                 }
+            } else {
+                $hint = self::emptyHint();
             }
 
-            $argument = self::parameterArgument($fieldName, $params, $dependencies, $paramsCursor, $dependenciesCursor);
+            $argument = self::parameterArgument($context, $sources, $parameter);
 
             if ($argument !== null) {
-                if ($hint !== null && $hint['unsatisfiable'] && $argument['value'] !== null) {
-                    self::throwMissingClasses($parameter, $fieldName, $hint['missing'], $reflection);
+                if ($hint['unsatisfiable'] && $argument['value'] !== null) {
+                    self::throwMissingClasses($context, $hint['missing']);
                 }
 
-                $arguments = self::append($arguments, $argument['value'], $parameter, $gap);
+                $value = $argument['value'];
+
+                if ($context !== null) {
+                    self::validateParameter($context, $value);
+                }
+
+                $arguments = self::append($arguments, $value, $parameter, $gap);
 
                 continue;
             }
 
-            if ($parameter->isDefaultValueAvailable()) {
+            if ($parameter->isOptional()) {
+                // A declared default fills the parameter, and the gap widens
                 $gap = true;
 
                 continue;
             }
 
-            // A #[\\SensitiveParameter] parameter is reported positionally:
-            // the named message would disclose the parameter name.
-            // Internal functions name their parameters too.
-            if (self::isSensitiveParameter($parameter)) {
-                throw new CallException(sprintf(
-                    'No value provided for parameter %d of %s().',
-                    $parameter->getPosition() + 1,
-                    $reflection->getName(),
-                ));
-            }
-
-            throw new CallException(sprintf(
-                'No value provided for parameter $%s of %s().',
-                $parameter->getName(),
-                $reflection->getName(),
-            ));
+            self::missingArgument($parameter, $context, $reflection);
         }
 
-        if ($reflection->isVariadic() && ! $gap) {
-            while (($positional = self::nextPositional($params, $paramsCursor)) !== null) {
-                $arguments[] = $positional['value'];
+        if ($variadic !== null && ! $gap) {
+            while (($positional = $sources->nextParams($variadic)) !== null) {
+                $value = $positional['value'];
+
+                if ($variadicContext !== null) {
+                    self::validateParameter($variadicContext, $value);
+                }
+
+                $arguments[] = $value;
             }
 
-            while (($positional = self::nextPositional($dependencies, $dependenciesCursor)) !== null) {
-                $arguments[] = self::dependencyValue($positional['value']);
+            while (($positional = $sources->nextDependency($variadic)) !== null) {
+                $value = Dependencies::value($positional['value']);
+
+                if ($variadicContext !== null) {
+                    self::validateParameter($variadicContext, $value);
+                }
+
+                $arguments[] = $value;
             }
         }
 
@@ -151,35 +172,73 @@ final class Caller
     }
 
     /**
+     * The context of one declared parameter: the name it reads its payload
+     * from, whether it is sensitive, and the configs of its callable.
+     *
+     * @throws InvalidBaseModelException when the #[Alias] of the parameter is malformed
+     */
+    private static function context(
+        ReflectionParameter $parameter,
+        ReflectionFunctionAbstract $reflection,
+        ResolvedCallConfigs $configs,
+    ): ParameterContext {
+        return new ParameterContext(
+            $parameter,
+            self::fieldName($parameter, $parameter->getName(), $reflection, $configs->aliasGenerator),
+            $reflection,
+            self::isSensitiveParameter($parameter),
+            $configs,
+        );
+    }
+
+    /**
+     * The empty hint of a parameter whose declaration is not inspected.
+     *
+     * @return array{model: ?string, fromUnion: bool, missing: list<string>, unsatisfiable: bool, nullable: bool}
+     */
+    private static function emptyHint(): array
+    {
+        return [
+            'model' => null,
+            'fromUnion' => false,
+            'missing' => [],
+            'unsatisfiable' => false,
+            'nullable' => false,
+        ];
+    }
+
+    /**
      * The name a parameter reads its payload from, and the prefix of its error
-     * paths: the #[Alias] name when the parameter carries one, its own name
-     * otherwise.
+     * paths: the #[Alias] name when the parameter carries one, the name the
+     * aliasGenerator of the callable derives otherwise, and its own name when
+     * it carries neither.
      *
      * @throws InvalidBaseModelException when the alias value is not a non-empty string
      */
     private static function fieldName(
         ReflectionParameter $parameter,
-        ?string $name,
+        string $name,
         ReflectionFunctionAbstract $reflection,
-    ): ?string {
+        ?string $generator,
+    ): string {
         $attributes = $parameter->getAttributes(Alias::class);
 
         if ($attributes === []) {
-            return $name;
+            return self::generatedFieldName($name, $generator);
         }
 
         $arguments = $attributes[0]->getArguments();
 
         if ($arguments === []) {
-            return $name;
+            return self::generatedFieldName($name, $generator);
         }
 
-        $alias = $arguments[0];
+        $alias = $arguments[0] ?? $arguments['name'] ?? null;
 
         if (! is_string($alias)) {
             throw new InvalidBaseModelException(sprintf(
                 'The #[Alias] name of parameter $%s of %s() must be a string, %s given.',
-                $name ?? '',
+                $name,
                 $reflection->getName(),
                 Value::typeName($alias),
             ));
@@ -188,12 +247,27 @@ final class Caller
         if ($alias === '') {
             throw new InvalidBaseModelException(sprintf(
                 'The #[Alias] name of parameter $%s of %s() must not be empty.',
-                $name ?? '',
+                $name,
                 $reflection->getName(),
             ));
         }
 
         return $alias;
+    }
+
+    /**
+     * The field name the aliasGenerator of the callable derives from a
+     * parameter name, or the name itself without a generator.
+     */
+    private static function generatedFieldName(string $name, ?string $generator): string
+    {
+        return match ($generator) {
+            'pascal' => CaseConvert::pascal($name),
+            'camel' => CaseConvert::camel($name),
+            'snake' => CaseConvert::snake($name),
+            'kebab' => CaseConvert::kebab($name),
+            default => $name,
+        };
     }
 
     /**
@@ -211,13 +285,7 @@ final class Caller
      */
     private static function resolveHint(ReflectionParameter $parameter): array
     {
-        $hint = [
-            'model' => null,
-            'fromUnion' => false,
-            'missing' => [],
-            'unsatisfiable' => false,
-            'nullable' => false,
-        ];
+        $hint = self::emptyHint();
 
         $type = $parameter->getType();
 
@@ -363,21 +431,17 @@ final class Caller
      * value can satisfy, one message each: no value can satisfy such a hint,
      * so the parameter fails like any other field instead of reaching the
      * callable and making the engine raise a TypeError that points at
-     * library internals.
+     * library internals. A #[Sensitive] or #[\SensitiveParameter] parameter
+     * is reported positionally, since a named message would disclose it.
      *
      * @param  list<string>  $classes
-     * @throws ValidationException always
+     *
+     * @throws ValidationException
      */
-    private static function throwMissingClasses(
-        ReflectionParameter $parameter,
-        ?string $fieldName,
-        array $classes,
-        ReflectionFunctionAbstract $reflection,
-    ): never {
-        // A #[\\SensitiveParameter] parameter is reported positionally: the
-        // named message would disclose the parameter name in the error.
-        $named = ! self::isSensitiveParameter($parameter);
-
+    private static function throwMissingClasses(ParameterContext $context, array $classes): never
+    {
+        $parameter = $context->parameter;
+        $named = ! $context->sensitive;
         $messages = [];
 
         foreach ($classes as $class) {
@@ -386,17 +450,17 @@ final class Caller
                     'The type hint class %s of parameter $%s of %s() does not exist.',
                     $class,
                     $parameter->getName(),
-                    $reflection->getName(),
+                    $context->callable->getName(),
                 )
                 : sprintf(
                     'The type hint class %s of parameter %d of %s() does not exist.',
                     $class,
                     $parameter->getPosition() + 1,
-                    $reflection->getName(),
+                    $context->callable->getName(),
                 );
         }
 
-        throw new ValidationException([$fieldName ?? $classes[0] => $messages]);
+        throw new ValidationException([$context->fieldName => $messages]);
     }
 
     /**
@@ -430,19 +494,23 @@ final class Caller
      * non-array payload to the generic parameter path: another arm of the
      * hint may accept them, so they are passed through untouched.
      *
-     * @param  array<string|int, mixed>  $params
-     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
      * @return array{value: mixed}|null the argument when the model took it, null when a union arm left it to the generic path
      */
     private static function modelArgument(
         string $modelClass,
         bool $fromUnion,
-        ?string $fieldName,
-        array $params,
-        array|ArrayAccess $dependencies,
-        int &$paramsCursor,
+        ParameterContext $context,
+        CallSources $sources,
     ): ?array {
-        $raw = self::modelRawData($fieldName, $params, $dependencies, $paramsCursor);
+        $raw = self::named($sources->params, $context->fieldName);
+
+        if ($raw === null) {
+            $raw = $sources->nextParams($context->parameter);
+        }
+
+        if ($raw === null) {
+            $raw = self::namedDependency($sources->dependencies, $context);
+        }
 
         if ($raw === null) {
             if ($fromUnion) {
@@ -450,7 +518,7 @@ final class Caller
             }
 
             throw new ValidationException([
-                $fieldName ?? $modelClass => ['Must be '.$modelClass],
+                $context->fieldName => ['Must be '.$modelClass],
             ]);
         }
 
@@ -458,25 +526,31 @@ final class Caller
 
         if ($rawData instanceof $modelClass) {
             // An already built model is passed through as it is
+            self::validateParameter($context, $rawData);
+
             return ['value' => $rawData];
         }
 
         if ($fromUnion && ! is_array($rawData)) {
             // Another arm of the union hint may accept the payload
+            self::validateParameter($context, $rawData);
+
             return ['value' => $rawData];
         }
 
         if (! is_array($rawData)) {
             throw new ValidationException([
-                $fieldName ?? $modelClass => ['Must be '.$modelClass],
+                $context->fieldName => ['Must be '.$modelClass],
             ]);
         }
 
-        return ['value' => Hydrator::hydrate(
-            $rawData,
-            (new ReflectionClass($modelClass))->newInstanceWithoutConstructor(),
-            $fieldName,
-        )];
+        $model = (new ReflectionClass($modelClass))->newInstanceWithoutConstructor();
+
+        $hydrated = Hydrator::hydrate($rawData, $model, $context->fieldName);
+
+        self::validateParameter($context, $hydrated);
+
+        return ['value' => $hydrated];
     }
 
     /**
@@ -484,122 +558,305 @@ final class Caller
      * after its field, the next positional params entry, a dependency named
      * after its field, then the next positional dependency.
      *
-     * @param  array<string|int, mixed>  $params
-     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     * @return array{value: mixed}|null
      */
     private static function parameterArgument(
-        ?string $fieldName,
-        array $params,
-        array|ArrayAccess $dependencies,
-        int &$paramsCursor,
-        int &$dependenciesCursor,
+        ?ParameterContext $context,
+        CallSources $sources,
+        ReflectionParameter $parameter,
     ): ?array {
-        if ($fieldName !== null && array_key_exists($fieldName, $params)) {
-            return ['value' => $params[$fieldName]];
+        if ($context !== null) {
+            $named = self::named($sources->params, $context->fieldName);
+
+            if ($named !== null) {
+                return $named;
+            }
         }
 
-        $positional = self::nextPositional($params, $paramsCursor);
+        $positional = $sources->nextParams($parameter);
 
         if ($positional !== null) {
             return $positional;
         }
 
-        if ($fieldName !== null) {
-            $dependency = self::namedDependency($dependencies, $fieldName);
+        if ($context !== null) {
+            $dependency = self::namedDependency($sources->dependencies, $context);
 
             if ($dependency !== null) {
                 return $dependency;
             }
         }
 
-        $positional = self::nextPositional($dependencies, $dependenciesCursor);
+        $positional = $sources->nextDependency($parameter);
 
         if ($positional !== null) {
-            return ['value' => self::dependencyValue($positional['value'])];
+            return ['value' => Dependencies::value($positional['value'])];
         }
 
         return null;
     }
 
     /**
-     * The raw data of a model parameter: the params entry named after its
-     * field, the next positional params entry, or a dependency named after its
-     * field. No source at all is null, so the parameter reports its own type
-     * error.
+     * The params entry stored under $name.
      *
      * @param  array<string|int, mixed>  $params
-     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
-     * @return array{value: mixed}|null the raw data when a source exists, null when none does
+     * @return array{value: mixed}|null
      */
-    private static function modelRawData(
-        ?string $fieldName,
-        array $params,
-        array|ArrayAccess $dependencies,
-        int &$paramsCursor,
-    ): ?array {
-        if ($fieldName !== null && array_key_exists($fieldName, $params)) {
-            return ['value' => $params[$fieldName]];
-        }
-
-        $positional = self::nextPositional($params, $paramsCursor);
-
-        if ($positional !== null) {
-            return $positional;
-        }
-
-        if ($fieldName === null) {
+    private static function named(array $params, string $name): ?array
+    {
+        if (! array_key_exists($name, $params)) {
             return null;
         }
 
-        return self::namedDependency($dependencies, $fieldName);
+        return ['value' => $params[$name]];
     }
 
     /**
-     * The dependency stored under $name.
+     * The dependency stored under the field name of a parameter, a #[Depends]
+     * closure resolved to the value it builds.
      *
-     * @param  array<int|string, mixed>|ArrayAccess<array-key, mixed>  $dependencies
+     * @return array{value: mixed}|null
      */
-    private static function namedDependency(array|ArrayAccess $dependencies, string $name): ?array
+    private static function namedDependency(array|Container $dependencies, ParameterContext $context): ?array
     {
         if (is_array($dependencies)) {
-            if (! array_key_exists($name, $dependencies)) {
-                return null;
+            $named = self::named($dependencies, $context->fieldName);
+
+            return $named === null ? null : ['value' => Dependencies::value($named['value'])];
+        }
+
+        $fetched = Dependencies::fetch($dependencies, $context->fieldName, $context->parameter);
+
+        return $fetched['found'] ? ['value' => $fetched['value']] : null;
+    }
+
+    /**
+     * Reports a declared parameter that was given no value: a field error
+     * under the parameter's field name, like every other failure of that
+     * parameter. A #[Sensitive] or #[\SensitiveParameter] parameter has no
+     * field name that does not disclose it, so it keeps the positionally
+     * worded CallException.
+     *
+     * @throws CallException when the parameter is sensitive
+     * @throws ValidationException otherwise
+     */
+    private static function missingArgument(
+        ReflectionParameter $parameter,
+        ?ParameterContext $context,
+        ReflectionFunctionAbstract $reflection,
+    ): never {
+        $sensitive = $context === null ? self::isSensitiveParameter($parameter) : $context->sensitive;
+
+        if ($sensitive) {
+            throw new CallException(sprintf(
+                'No value provided for parameter %d of %s().',
+                $parameter->getPosition() + 1,
+                $reflection->getName(),
+            ));
+        }
+
+        $errors = [];
+        ErrorMessages::addRequiredError($context->fieldName ?? $parameter->getName(), $errors);
+
+        throw new ValidationException($errors);
+    }
+
+    /**
+     * Applies the string normalizations, the type hint and the constraint
+     * attributes of a parameter to the value it takes, reporting a failure
+     * under the parameter's field name like validate() reports a property one.
+     *
+     * @throws ValidationException
+     */
+    private static function validateParameter(ParameterContext $context, mixed &$value): void
+    {
+        $type = $context->parameter->getType();
+        $mask = self::typeMask($type);
+
+        if (
+            is_string($value)
+            && (
+                $context->configs->stripWhitespace
+                || $context->configs->strToLower
+                || $context->configs->strToUpper
+            )
+            && (
+                $type === null
+                || ($mask & Masks::STRING) !== 0
+            )
+        ) {
+            $value = Normalize::string(
+                $value,
+                $context->configs->stripWhitespace,
+                $context->configs->strToLower,
+                $context->configs->strToUpper,
+            );
+        }
+
+        self::validateType($value, $context, $mask);
+
+        $constraints = Constraints::ofParameter($context->parameter, $context->callable->getName());
+
+        if ($constraints === []) {
+            return;
+        }
+
+        $errors = [];
+        $valid = true;
+
+        foreach ($constraints as $constraint) {
+            if ($constraint instanceof Union && $context->plan === null) {
+                $context->plan = TypeHintValidator::planForType(
+                    $type,
+                    $context->parameter->getDeclaringClass()?->getName(),
+                );
             }
 
-            return ['value' => self::dependencyValue($dependencies[$name])];
+            if (! Constraints::runParameter($constraint, $value, $context, $errors)) {
+                $valid = false;
+            }
         }
 
-        if (! $dependencies->offsetExists($name)) {
-            return null;
+        if (! $valid) {
+            throw new ValidationException($errors);
         }
-
-        return ['value' => self::dependencyValue($dependencies->offsetGet($name))];
     }
 
     /**
-     * A dependency holding a closure tagged #[Depends] is a factory: it is
-     * called and its result is injected. Any other value, an untagged closure
-     * included, is injected as it is: the closure is the value.
+     * Checks a scalar payload against the parameter type hint, coercing it in
+     * place when the callable asks for loose mode. Only scalars are checked:
+     * an array, an object or a resource is left to the engine and to the model
+     * hydration.
+     *
+     * @throws ValidationException
      */
-    private static function dependencyValue(mixed $value): mixed
+    private static function validateType(mixed &$value, ParameterContext $context, int $mask): void
     {
-        if ($value instanceof \Closure && self::closureIsDepends($value)) {
-            return $value();
+        $scalars = $mask & (Masks::INT | Masks::FLOAT | Masks::STRING | Masks::BOOL | Masks::NULL);
+
+        if ($scalars === 0) {
+            return;
         }
 
-        return $value;
+        if ((Masks::of($value) & $scalars) !== 0) {
+            return;
+        }
+
+        if ($value !== null && self::coerceScalar($value, $scalars & ~Masks::NULL, $context->configs->strict)) {
+            return;
+        }
+
+        $type = $context->parameter->getType();
+        $errors = [];
+
+        ErrorMessages::addFieldError(
+            ErrorMessages::TYPE,
+            null,
+            $context->fieldName,
+            null,
+            $value,
+            $errors,
+            $type === null ? null : ErrorMessages::expectedForHint($type),
+            $context->sensitive,
+        );
+
+        throw new ValidationException($errors);
     }
 
     /**
-     * Whether the closure's function carries #[Depends], the marker that turns
-     * a closure dependency into a factory. A closure built from a named
-     * function or method (Closure::fromCallable(), first-class callable
-     * syntax) reports that declaration's attributes, so the marker on the
-     * declaration counts too.
+     * Whether the scalar arms accept the value, coercing it in place when
+     * $strict is false. A string-only arm takes a boolean as the word, where
+     * the engine would write "1"/""; the other scalars coerce in the loose
+     * int, float, string order, and the boolean bit is kept out of that mask
+     * so its truthiness never stands in for the spellings coerceBool() takes.
      */
-    private static function closureIsDepends(\Closure $closure): bool
+    private static function coerceScalar(mixed &$value, int $mask, bool $strict): bool
     {
-        return (new ReflectionFunction($closure))->getAttributes(Depends::class) !== [];
+        if (
+            ! $strict
+            && ($mask & Masks::STRING) !== 0
+            && ($mask & (Masks::INT | Masks::FLOAT | Masks::BOOL)) === 0
+        ) {
+            $rewritten = Coercion::stringArmRewrite($value);
+
+            if ($rewritten !== null) {
+                $value = $rewritten;
+
+                return true;
+            }
+        }
+
+        $scalarMask = $mask & ~Masks::BOOL;
+
+        if ($scalarMask !== 0) {
+            $coerced = Coercion::verifyScalar($value, $scalarMask, $strict);
+
+            if ($coerced !== null) {
+                $value = $coerced;
+
+                return true;
+            }
+        }
+
+        if (! $strict && ($mask & Masks::BOOL) !== 0) {
+            $bool = Coercion::coerceBool($value);
+
+            if ($bool !== null) {
+                $value = $bool;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The builtin arms of a parameter type hint: 'mixed' accepts every type,
+     * and an intersection carries no builtin arm of its own.
+     */
+    private static function typeMask(?ReflectionType $type): int
+    {
+        if ($type === null) {
+            return 0;
+        }
+
+        $arms = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+        $mask = $type->allowsNull() ? Masks::NULL : 0;
+
+        foreach ($arms as $arm) {
+            if ($arm instanceof ReflectionIntersectionType || ! $arm->isBuiltin()) {
+                continue;
+            }
+
+            if ($arm->getName() === 'mixed') {
+                return Masks::ALL_BITS;
+            }
+
+            if ($arm->getName() === 'iterable') {
+                $mask |= Masks::ARRAY | Masks::OBJECT;
+
+                continue;
+            }
+
+            $mask |= Masks::forName($arm->getName());
+        }
+
+        return $mask;
+    }
+
+    /**
+     * Whether the parameter carries #[\SensitiveParameter] or the library's
+     * own #[Sensitive], either of which keeps its value out of every message
+     * call() renders itself. Only the engine attribute reaches the stack
+     * trace: it substitutes the argument with a SensitiveParameterValue.
+     */
+    private static function isSensitiveParameter(ReflectionParameter $parameter): bool
+    {
+        return (
+            $parameter->getAttributes(Sensitive::class) !== []
+            || $parameter->getAttributes(\SensitiveParameter::class) !== []
+        );
     }
 
     /**
@@ -633,50 +890,6 @@ final class Caller
             'call(): Argument #1 ($function) must be of type string|callable, %s given',
             Value::typeName($function),
         ));
-    }
-
-    /**
-     * Whether the parameter carries the #[\\SensitiveParameter] attribute
-     * (a PHP 8.4+ core attribute; absent on older versions).
-     */
-    private static function isSensitiveParameter(ReflectionParameter $parameter): bool
-    {
-        return $parameter->getAttributes(\SensitiveParameter::class) !== [];
-    }
-
-    /**
-     * Takes the next unused positional entry of a params or dependencies
-     * source. Named entries are matched against parameter names and skipped
-     * here.
-     *
-     * @param  array<string|int, mixed>|ArrayAccess<array-key, mixed>  $source
-     * @return array{value: mixed}|null
-     */
-    private static function nextPositional(array|ArrayAccess $source, int &$cursor): ?array
-    {
-        if (is_array($source)) {
-            $count = count($source);
-
-            while ($cursor < $count) {
-                $current = $cursor;
-                $cursor++;
-
-                if (array_key_exists($current, $source)) {
-                    return ['value' => $source[$current]];
-                }
-            }
-
-            return null;
-        }
-
-        $current = $cursor;
-        $cursor++;
-
-        if (! $source->offsetExists($current)) {
-            return null;
-        }
-
-        return ['value' => $source->offsetGet($current)];
     }
 
     /**

@@ -48,9 +48,17 @@ abstract class BaseModel
      * DateTimeInterface values as strings and serializes enums to their
      * backing value (or case name for pure enums); 'php' returns datetimes
      * and enums as-is. The mode propagates into nested models and arrays.
+     *
+     * $includeNulls keeps null values when set (the default) and drops every
+     * null field when it is false. The flag propagates into nested models;
+     * null elements of an array are always kept, so a list keeps its shape.
      */
-    public function toDict(bool $includeSensitive = false, bool $useAlias = false, string $mode = 'json'): array
-    {
+    public function toDict(
+        bool $includeSensitive = false,
+        bool $useAlias = false,
+        string $mode = 'json',
+        bool $includeNulls = true,
+    ): array {
         if ($mode !== 'json' && $mode !== 'php') {
             throw new \ValueError(sprintf(
                 'BaseModel::toDict(): Argument #3 ($mode) must be "json" or "php", "%s" given',
@@ -58,6 +66,6 @@ abstract class BaseModel
             ));
         }
 
-        return ToDict::serialize($this, $includeSensitive, $useAlias, $mode);
+        return ToDict::serialize($this, $includeSensitive, $useAlias, $mode, $includeNulls);
     }
 }

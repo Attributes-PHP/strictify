@@ -109,36 +109,49 @@ final class Hydrator
 
         foreach (self::entriesFor($cacheKey, $model::class, $configs->aliasGenerator) as $entry) {
             $fieldName = $entry['fieldName'];
+            $fromContainer = false;
 
             if (! array_key_exists($fieldName, $rawData)) {
-                if ($entry['hasDefault']) {
+                // A model hydrated by call() resolves an empty property from
+                // the container of that run: the payload always wins, and the
+                // container is only asked for a value the payload leaves out.
+                $fetched = Dependencies::fetchProperty($fieldName, $entry['property']);
+
+                if ($fetched['found']) {
+                    $value = $fetched['value'];
+                    $fromContainer = true;
+                } else {
+                    if ($entry['hasDefault']) {
+                        continue;
+                    }
+
+                    ErrorMessages::addFieldError(
+                        ErrorMessages::REQUIRED,
+                        $parentPath,
+                        $fieldName,
+                        $entry['property'],
+                        null,
+                        $errors,
+                    );
+
+                    if ($configs->stopAtFirstError) {
+                        return false;
+                    }
+
                     continue;
                 }
-
-                ErrorMessages::addFieldError(
-                    ErrorMessages::REQUIRED,
-                    $parentPath,
-                    $fieldName,
-                    $entry['property'],
-                    null,
-                    $errors,
-                );
-
-                if ($configs->stopAtFirstError) {
-                    return false;
-                }
-
-                continue;
+            } else {
+                $value = $rawData[$fieldName];
             }
-
-            $value = $rawData[$fieldName];
 
             // String normalizations run before the type check, so
             // constraints and the written property see the normalized
             // value. Strings bound for non-string hints (e.g. DateTime
-            // coercion) are left untouched.
+            // coercion) are left untouched, and a value the container
+            // resolved is already the value it means to hand over.
             if (
-                is_string($value)
+                ! $fromContainer
+                && is_string($value)
                 && (
                     $configs->strToLower
                     || $configs->strToUpper
@@ -150,7 +163,12 @@ final class Hydrator
                     || ($entry['plan']->basicMask & Masks::STRING) !== 0
                 )
             ) {
-                $value = self::transformString($value, $configs);
+                $value = Normalize::string(
+                    $value,
+                    $configs->stripWhitespace,
+                    $configs->strToLower,
+                    $configs->strToUpper,
+                );
             }
 
             $result = TypeHintValidator::validate(
@@ -344,28 +362,6 @@ final class Hydrator
                 return;
             }
         }
-    }
-
-    /**
-     * Applies the ModelConfigs string normalizations (stripWhitespace,
-     * strToLower, strToUpper) in that order, so strToUpper wins when both
-     * case flags are set.
-     */
-    private static function transformString(string $value, ResolvedConfigs $configs): string
-    {
-        if ($configs->stripWhitespace) {
-            $value = trim($value, " \t\n\r\0\x0B");
-        }
-
-        if ($configs->strToLower) {
-            $value = strtolower($value);
-        }
-
-        if ($configs->strToUpper) {
-            $value = strtoupper($value);
-        }
-
-        return $value;
     }
 
     /**
