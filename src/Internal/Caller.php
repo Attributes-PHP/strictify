@@ -486,15 +486,18 @@ final class Caller
     /**
      * The argument a BaseModel parameter takes: the params entry named after
      * its field, the next positional params entry, or a dependency named after
-     * its field, each used as the raw data. No source at all reports the same
-     * type error as a source that is not an array. Hydration errors carry the
-     * field name as their path prefix.
+     * its field, each used as the raw data. A source that is neither an array
+     * nor an instance of the model class reports a type error on the
+     * parameter; a null source satisfies a nullable hint and is passed
+     * through as it is. Hydration errors carry the field name as their path
+     * prefix.
      *
-     * A model that is one arm of a union hint leaves a missing payload and a
-     * non-array payload to the generic parameter path: another arm of the
-     * hint may accept them, so they are passed through untouched.
+     * A model that is one arm of a union hint leaves a non-array payload to
+     * the generic parameter path, since another arm of the hint may accept
+     * it. A missing payload is left to the generic parameter path either way
+     * when the parameter declares a default, so the default fills it.
      *
-     * @return array{value: mixed}|null the argument when the model took it, null when a union arm left it to the generic path
+     * @return array{value: mixed}|null the argument when the model took it, null when the parameter leaves it to the generic path
      */
     private static function modelArgument(
         string $modelClass,
@@ -513,7 +516,9 @@ final class Caller
         }
 
         if ($raw === null) {
-            if ($fromUnion) {
+            if ($fromUnion || $context->parameter->isOptional()) {
+                // A declared default fills the parameter, and a union arm
+                // leaves the missing payload to the generic parameter path
                 return null;
             }
 
@@ -531,14 +536,19 @@ final class Caller
             return ['value' => $rawData];
         }
 
-        if ($fromUnion && ! is_array($rawData)) {
-            // Another arm of the union hint may accept the payload
+        $nullable = $context->parameter->getType()?->allowsNull() ?? false;
+
+        if (! is_array($rawData) && ($fromUnion || ($nullable && $rawData === null))) {
+            // Another arm of the hint may accept the payload: an arm of the
+            // union, or the null arm of a nullable hint
             self::validateParameter($context, $rawData);
 
             return ['value' => $rawData];
         }
 
         if (! is_array($rawData)) {
+            // A required model parameter with no usable payload reports its
+            // own type error
             throw new ValidationException([
                 $context->fieldName => ['Must be '.$modelClass],
             ]);
@@ -735,6 +745,12 @@ final class Caller
         $scalars = $mask & (Masks::INT | Masks::FLOAT | Masks::STRING | Masks::BOOL | Masks::NULL);
 
         if ($scalars === 0) {
+            return;
+        }
+
+        if ($value !== null && ! is_scalar($value)) {
+            // An array, an object or a resource is left to the engine and to
+            // the model hydration that owns the class arms
             return;
         }
 

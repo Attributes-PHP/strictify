@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Nullable and optional model parameters in `call()`
+
+A nullable model parameter of a `call()` target accepts a `null` payload instead of reporting `Must be <model class>`, and a model parameter with a declared default falls back to that default when no source fills it. A required model parameter with no source still reports `Must be <model class>`.
+
+```php
+call(fn (?Post $post): ?Post => $post, ['post' => null]); // null
+call(fn (?Post $post = null): ?Post => $post, []);        // null, from the default
+call(fn (Post $post): ?Post => $post, ['post' => null]);  // ['post' => ['Must be Post']]
+```
+
 ### `Container` dependencies
 
 `Attributes\Strictify\Container`: the dependency source `call()` accepts in place of a plain array. It takes the definitions in its constructor, resolves a definition by field name or by position, invokes a `#[Depends]` closure to build the value it holds, and throws `NotFoundException` for a definition it does not have.
