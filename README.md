@@ -15,7 +15,7 @@
 
 - PHP 8.3 or later
 
-We aim to support versions that haven't reached their end-of-life.
+Every PHP version still in security support is supported.
 
 ## How it works?
 
@@ -53,16 +53,7 @@ function myFunction(User $user) {
     var_dump($user->birthday); // object(DateTime) { ["date"] => string(26) "1994-01-01 09:00:00.000000", (...) }
 }
 
-call("myFunction", ["user" => $rawData]);
-```
-
-### Need a dict?
-
-```php
-<?php
-
-$user->toDict();            // json-ready: dates -> formatted string, enums -> backing value or case name
-$user->toDict(mode: 'php'); // keeps DateTime and enum instances as they are
+call("myFunction", $rawData);
 ```
 
 ## Installation
