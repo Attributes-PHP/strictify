@@ -54,11 +54,14 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
  * every message call() renders.
  *
  * $dependencies may be a plain array or a Container; keys no parameter asks
- * for are ignored, and a dependency holding a closure tagged #[Depends] is a
- * factory: it is called and its result injected, while any other value, an
- * untagged closure included, is injected as it is. The Container of a call
- * also answers for the properties of a model the call hydrates, and receives
- * the declaration behind every id it resolves.
+ * for are ignored. A parameter or a model property carrying #[Depends] has
+ * the definition named after it built by a callable factory: the factory is
+ * invoked, with the definitions its own parameters name as its arguments,
+ * and the result is injected, while any other point takes the definition as
+ * it is, a closure included. A marker carrying cache: true reuses the value
+ * an earlier point of the same field built during the run. The source of a
+ * call also answers for the properties of a model the call hydrates, and a
+ * Container receives the declaration behind every id it resolves.
  *
  * $maxDepth applies to the validation of the model arguments (default 512).
  *

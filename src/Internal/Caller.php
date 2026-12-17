@@ -6,6 +6,7 @@ namespace Attributes\Strictify\Internal;
 
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Container;
+use Attributes\Strictify\Depends;
 use Attributes\Strictify\Exceptions\CallException;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
 use Attributes\Strictify\Exceptions\ValidationException;
@@ -30,6 +31,11 @@ use ReflectionUnionType;
  * - any other parameter takes a params entry named after it, the next
  *   positional params entry, a dependency named after it, or the next
  *   positional dependency.
+ *
+ * A parameter carrying #[Depends] has the definition it resolves built by a
+ * callable factory, and a marker carrying cache: true reuses the value an
+ * earlier point of the same field built during the run; an unmarked
+ * parameter takes the definition as it is, a closure included.
  *
  * A parameter carrying #[Alias] reads its entries and reports its errors under
  * the alias name instead of its own; without one, the #[CallConfigs]
@@ -57,8 +63,8 @@ final class Caller
      */
     public static function call(string|callable $function, array $params, array|Container $dependencies): mixed
     {
-        return Dependencies::withContainer(
-            $dependencies instanceof Container ? $dependencies : null,
+        return Dependencies::withSource(
+            $dependencies,
             static fn (): mixed => self::dispatch($function, $params, $dependencies),
         );
     }
@@ -157,8 +163,17 @@ final class Caller
                 $arguments[] = $value;
             }
 
+            $variadicDepends = $variadic->getAttributes(Depends::class) !== [];
+
             while (($positional = $sources->nextDependency($variadic)) !== null) {
-                $value = Dependencies::value($positional['value']);
+                $value = $variadicDepends
+                    ? Dependencies::build(
+                        $positional['value'],
+                        $sources->dependencies,
+                        'parameter',
+                        $variadicContext?->fieldName,
+                    )
+                    : $positional['value'];
 
                 if ($variadicContext !== null) {
                     self::validateParameter($variadicContext, $value);
@@ -512,7 +527,7 @@ final class Caller
         }
 
         if ($raw === null) {
-            $raw = self::namedDependency($sources->dependencies, $context);
+            $raw = self::resolveDependency($sources, $context->parameter, $context->fieldName);
         }
 
         if ($raw === null) {
@@ -589,21 +604,67 @@ final class Caller
             return $positional;
         }
 
-        if ($context !== null) {
-            $dependency = self::namedDependency($sources->dependencies, $context);
+        return self::resolveDependency($sources, $parameter, $context?->fieldName);
+    }
 
-            if ($dependency !== null) {
-                return $dependency;
+    /**
+     * The value a parameter takes from the dependencies source: the entry
+     * named after its field, then the next positional entry. A parameter
+     * marked #[Depends] has its definition built by a callable factory, and a
+     * marker carrying cache: true answers from the value an earlier point of
+     * the field filed; an unmarked parameter takes the definition as it is.
+     * Returns null when the source holds no definition for the parameter; a
+     * factory that failed leaves an exception pending.
+     *
+     * @return array{value: mixed}|null
+     */
+    private static function resolveDependency(
+        CallSources $sources,
+        ReflectionParameter $parameter,
+        ?string $fieldName,
+    ): ?array {
+        $depends = $parameter->getAttributes(Depends::class) !== [];
+        $caches = $depends && $fieldName !== null && Dependencies::parameterCaches($parameter);
+
+        if ($caches) {
+            $cached = Dependencies::cachedValue($fieldName);
+
+            if ($cached['found']) {
+                return ['value' => $cached['value']];
             }
         }
 
-        $positional = $sources->nextDependency($parameter);
+        $fetched = null;
 
-        if ($positional !== null) {
-            return ['value' => Dependencies::value($positional['value'])];
+        if ($fieldName !== null) {
+            $fetched = Dependencies::fetch($sources->dependencies, $fieldName, $parameter);
         }
 
-        return null;
+        if (
+            (
+                $fetched === null
+                || ! $fetched['found']
+            )
+            && ($positional = $sources->nextDependency($parameter)) !== null
+        ) {
+            $fetched = ['found' => true, 'value' => $positional['value']];
+        }
+
+        if ($fetched === null || ! $fetched['found']) {
+            return null;
+        }
+
+        if (! $depends) {
+            return ['value' => $fetched['value']];
+        }
+
+        $value = Dependencies::build($fetched['value'], $sources->dependencies, 'parameter', $fieldName);
+
+        if ($fieldName !== null) {
+            Dependencies::storeValue($fieldName, $value);
+        }
+
+        return ['value' => $value];
     }
 
     /**
@@ -619,25 +680,6 @@ final class Caller
         }
 
         return ['value' => $params[$name]];
-    }
-
-    /**
-     * The dependency stored under the field name of a parameter, a #[Depends]
-     * closure resolved to the value it builds.
-     *
-     * @return array{value: mixed}|null
-     */
-    private static function namedDependency(array|Container $dependencies, ParameterContext $context): ?array
-    {
-        if (is_array($dependencies)) {
-            $named = self::named($dependencies, $context->fieldName);
-
-            return $named === null ? null : ['value' => Dependencies::value($named['value'])];
-        }
-
-        $fetched = Dependencies::fetch($dependencies, $context->fieldName, $context->parameter);
-
-        return $fetched['found'] ? ['value' => $fetched['value']] : null;
     }
 
     /**

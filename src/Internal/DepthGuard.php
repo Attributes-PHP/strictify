@@ -49,6 +49,23 @@ final class DepthGuard
     }
 
     /**
+     * The current nesting depth, so a recursive build can check the limit
+     * with its own message before entering a level.
+     */
+    public static function depth(): int
+    {
+        return self::$depth;
+    }
+
+    /**
+     * The current depth limit.
+     */
+    public static function limit(): int
+    {
+        return self::$limit;
+    }
+
+    /**
      * Runs $callback with $limit as the depth limit, restoring the
      * previous limit afterwards (also on exception).
      */
