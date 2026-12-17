@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Attributes\Strictify;
 
 use Attributes\Strictify\Exceptions\NotFoundException;
-use Attributes\Strictify\Internal\Dependencies;
 use ReflectionParameter;
 use ReflectionProperty;
 
 /**
  * The dependency source call() accepts in place of a plain array: it holds
- * the definitions of a run, resolves them by field name or by position, and
- * invokes a #[Depends] closure to build the value it holds.
+ * the definitions of a run and resolves them by field name or by position.
  *
  * The lookup also receives the declaration behind the id it resolves, so a
  * subclass can read the attributes of a parameter or a property and pick the
@@ -31,8 +29,9 @@ class Container
     }
 
     /**
-     * The definition stored under $id, resolved through #[Depends] when it
-     * holds a tagged closure.
+     * The definition stored under $id, handed over as it is: the #[Depends]
+     * marker of the parameter or property that consumes it is what asks for
+     * a build.
      *
      * @throws NotFoundException when the container holds no definition for $id
      */
@@ -46,6 +45,6 @@ class Container
             );
         }
 
-        return Dependencies::value($this->definitions[$id]);
+        return $this->definitions[$id];
     }
 }

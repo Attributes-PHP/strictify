@@ -122,7 +122,6 @@ class CallFunctionInvokable
  * declared: a type hint naming a class that does not exist can never be
  * satisfied, so call() reports it.
  */
-#[Depends]
 function call_function_depends_factory(): int
 {
     return 20;
@@ -634,18 +633,18 @@ describe('call function params and dependency resolution', function () {
         expect($result)->toBe('Andre');
     });
 
-    it('calls a closure dependency tagged with #[Depends] and injects the result', function () {
+    it('builds the callable definition of a marked parameter', function () {
         $result = call(
-            fn (CallFunctionUser $user, int $id = 0): string => $id > 0 ? $user->name.'#'.$id : $user->name,
+            fn (CallFunctionUser $user, #[Depends] int $id = 0): string => $id > 0 ? $user->name.'#'.$id : $user->name,
             [['name' => 'Andre', 'age' => 30]],
-            ['id' => #[Depends] static fn (): int => 20],
+            ['id' => static fn (): int => 20],
         );
         expect($result)->toBe('Andre#20');
     });
 
-    it('treats a closure built from a #[Depends] function as a factory', function () {
+    it('builds a first-class callable definition of a marked parameter', function () {
         $result = call(
-            fn (CallFunctionUser $user, int $id = 0): string => $id > 0 ? $user->name.'#'.$id : $user->name,
+            fn (CallFunctionUser $user, #[Depends] int $id = 0): string => $id > 0 ? $user->name.'#'.$id : $user->name,
             [['name' => 'Andre', 'age' => 30]],
             ['id' => call_function_depends_factory(...)],
         );

@@ -6,7 +6,6 @@ namespace Attributes\Strictify\Tests\Integration;
 
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Container;
-use Attributes\Strictify\Depends;
 use Attributes\Strictify\Exceptions\NotFoundException;
 use Attributes\Strictify\Exceptions\ValidationException;
 use ReflectionParameter;
@@ -49,11 +48,13 @@ describe('container lookup', function () {
         expect($container->get(0, $parameter))->toBe(7);
     });
 
-    it('invokes a #[Depends] closure and injects its result', function () {
+    it('hands a factory definition over as it is', function () {
         $parameter = new ReflectionParameter(fn (int $value) => $value, 0);
-        $container = new Container(['value' => #[Depends] fn (): int => 20]);
+        $factory = fn (): int => 20;
+        $container = new Container(['value' => $factory]);
 
-        expect($container->get('value', $parameter))->toBe(20);
+        // The #[Depends] marker of the consumer asks for the build, not get()
+        expect($container->get('value', $parameter))->toBe($factory);
     });
 
     it('hands over an untagged closure as the value itself', function () {

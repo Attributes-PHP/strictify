@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+### `#[Depends]` marks the consuming parameter or property
+
+`Attributes\Strictify\Depends` now targets a parameter or a `BaseModel` property, not a function or method. The definition it resolves must be a callable factory: `call()` invokes it and injects the result. A point without the marker takes the definition as it is, a closure included.
+
+```php
+function ship(#[Depends] PDO $db) {}
+
+call('ship', [], ['db' => fn (): PDO => new PDO('pdo:sqlite::memory:')]); // $db = the PDO
+```
+
+A marked property is built when the payload leaves the key out, and it reads its definition from a `Container` or from a definitions array. An unmarked property is only served by a `Container`, and the payload wins over both. The marker belongs to the consumer: `#[Depends]` on a function or method is a compile error in the extension (the pure attribute refuses the target when instantiated). Only a public instance property is part of a model's schema, so a marker on a static, protected or private property does nothing.
+
+- A factory declares the definitions it builds from as its parameters. Each parameter name is an id of the same `$dependencies`, so a service is wired without reaching into the container. An `#[Alias]` names the definition when the id is not a valid parameter name. A factory parameter receives its definition as it is unless it is marked `#[Depends]` as well, and a parameter the dependencies hold no definition for keeps its declared default.
+
+  ```php
+  $container = new Container([
+      'dsn' => 'pdo:sqlite::memory:',
+      'db' => fn (string $dsn): PDO => new PDO($dsn),
+      'rows' => fn (#[Depends] PDO $db): array => $db->query('SELECT id FROM users')->fetchAll(),
+  ]);
+
+  call('ship', [], $container); // the 'rows' factory is handed the built PDO
+  ```
+
+  A required parameter without a definition is an `InvalidBaseModelException`, and a parameter taken by reference is rejected. The container is handed the `ReflectionParameter` of the factory parameter it resolves, so a subclass can route it with a marker of its own.
+
+- `#[Depends]` takes a `cache` flag, `false` by default. Every build files its value under the field name for the run, and a point carrying the flag reuses the filed value instead of calling the factory again. The flag belongs to the point, so an `#[Alias]` lets two consumers read one definition while only one of them caches it. A later run builds again, since the value belongs to the `$dependencies` it was built from, and `Depends::clearCache()` drops the filed values mid-run.
+
+  ```php
+  $container = new Container(['mailer' => fn (): Mailer => new Mailer()]);
+
+  function ship(#[Depends(cache: true)] Mailer $mailer) {}
+
+  call('ship', [], $container);
+  Depends::clearCache(); // the next injection builds a new Mailer
+  ```
+
+- `Exceptions\InvalidDependencyException` is new: thrown when a point marked `#[Depends]` holds a definition it cannot build. The marker asks for a callable factory, so a plain value there is a wiring mistake. It extends `\Error` and implements `StrictifyThrowable`.
+
+  ```php
+  call('ship', [], ['mailer' => 'smtp']);
+  // InvalidDependencyException: The #[Depends] parameter needs a callable factory for "mailer", string given.
+  ```
+
 ### Nullable and optional model parameters in `call()`
 
 A nullable model parameter of a `call()` target accepts a `null` payload instead of reporting `Must be <model class>`, and a model parameter with a declared default falls back to that default when no source fills it. A required model parameter with no source still reports `Must be <model class>`.
@@ -14,10 +58,10 @@ call(fn (Post $post): ?Post => $post, ['post' => null]);  // ['post' => ['Must b
 
 ### `Container` dependencies
 
-`Attributes\Strictify\Container`: the dependency source `call()` accepts in place of a plain array. It takes the definitions in its constructor, resolves a definition by field name or by position, invokes a `#[Depends]` closure to build the value it holds, and throws `NotFoundException` for a definition it does not have.
+`Attributes\Strictify\Container`: the dependency source `call()` accepts in place of a plain array. It takes the definitions in its constructor, resolves a definition by field name or by position, hands it over as it is — the `#[Depends]` marker of the consumer asks for the build — and throws `NotFoundException` for a definition it does not have.
 
 ```php
-$container = new Container(['logger' => #[Depends] fn (): Logger => new Logger()]);
+$container = new Container(['logger' => fn (): Logger => new Logger()]);
 
 call('ship', [], $container);
 ```
@@ -137,21 +181,6 @@ function contact(Contact|Unknown $contactUsData): string { return $contactUsData
 call('contact', [['email' => 'andre@example.com']]); // andre@example.com
 ```
 
-### `Depends` marker attribute
-
-`Attributes\Strictify\Depends`: a marker attribute for functions and methods. It takes no arguments. `call()` reads it to decide whether a dependency holding a closure is a factory. Declaring it on any other target is a compile-time error.
-
-```php
-#[Depends]
-function registerUser(): void {}
-
-class Handler
-{
-    #[Depends]
-    public function handle(): void {}
-}
-```
-
 ### Intersection hints in error messages
 
 A native intersection hint used to report itself as `mixed`:
@@ -215,13 +244,6 @@ new Min(5) instanceof BaseConstraint;   // true
   ```php
   call('registerUser', [], ['id' => 20]);
   // ValidationException: ['user' => ['Must be Attributes\Strictify\Tests\Integration\User']]
-  ```
-
-- A dependency holding a closure tagged `#[Depends]` is a factory: `call()` invokes it and injects the result. A closure without the marker is injected as the value itself, so a callable can be a dependency value.
-
-  ```php
-  call('registerUser', [['name' => 'Andre']], ['id' => #[Depends] static fn (): int => 20]); // $id = 20
-  call('subscribe', [['email' => 'a@b.c']], ['notifier' => static fn (): int => 20]);         // $notifier = the Closure
   ```
 
 - A declared default fills a skipped parameter, and the arguments after it are passed by name. A variadic target receives the leftover positional entries of `$params` first, then those of `$dependencies`.
