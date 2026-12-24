@@ -11,7 +11,6 @@ use Attributes\Strictify\Exceptions\CallException;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
 use Attributes\Strictify\Exceptions\ValidationException;
 use Attributes\Strictify\Fields\Alias;
-use Attributes\Strictify\Fields\Sensitive;
 use Attributes\Strictify\Fields\Union;
 use ReflectionClass;
 use ReflectionFunction;
@@ -19,7 +18,6 @@ use ReflectionFunctionAbstract;
 use ReflectionIntersectionType;
 use ReflectionMethod;
 use ReflectionParameter;
-use ReflectionType;
 use ReflectionUnionType;
 
 /**
@@ -34,8 +32,9 @@ use ReflectionUnionType;
  *
  * A parameter carrying #[Depends] has the definition it resolves built by a
  * callable factory, and a marker carrying cache: true reuses the value an
- * earlier point of the same field built during the run; an unmarked
- * parameter takes the definition as it is, a closure included.
+ * earlier point of the same field built during the run; a nested call()
+ * shares that file. An unmarked parameter takes the definition as it is, a
+ * closure included.
  *
  * A parameter carrying #[Alias] reads its entries and reports its errors under
  * the alias name instead of its own; without one, the #[CallConfigs]
@@ -80,7 +79,9 @@ final class Caller
     {
         $reflection = self::reflect($function);
         $isInternal = $reflection->isInternal();
-        $configs = ResolvedCallConfigs::resolve($reflection);
+        // A mode the callable declares wins; an undeclared one follows the
+        // run, and the strict_types of the calling file at the top
+        $configs = ResolvedCallConfigs::resolve($reflection)->effective();
         $sources = new CallSources($params, $dependencies);
 
         $arguments = [];
@@ -201,7 +202,7 @@ final class Caller
             $parameter,
             self::fieldName($parameter, $parameter->getName(), $reflection, $configs->aliasGenerator),
             $reflection,
-            self::isSensitiveParameter($parameter),
+            ParameterTypeCheck::isSensitive($parameter),
             $configs,
         );
     }
@@ -697,7 +698,7 @@ final class Caller
         ?ParameterContext $context,
         ReflectionFunctionAbstract $reflection,
     ): never {
-        $sensitive = $context === null ? self::isSensitiveParameter($parameter) : $context->sensitive;
+        $sensitive = $context === null ? ParameterTypeCheck::isSensitive($parameter) : $context->sensitive;
 
         if ($sensitive) {
             throw new CallException(sprintf(
@@ -723,7 +724,7 @@ final class Caller
     private static function validateParameter(ParameterContext $context, mixed &$value): void
     {
         $type = $context->parameter->getType();
-        $mask = self::typeMask($type);
+        $mask = ParameterTypeCheck::mask($type);
 
         if (
             is_string($value)
@@ -745,7 +746,13 @@ final class Caller
             );
         }
 
-        self::validateType($value, $context, $mask);
+        ParameterTypeCheck::check(
+            $context->parameter,
+            $context->fieldName,
+            $context->sensitive,
+            $context->configs->strict,
+            $value,
+        );
 
         $constraints = Constraints::ofParameter($context->parameter, $context->callable->getName());
 
@@ -772,149 +779,6 @@ final class Caller
         if (! $valid) {
             throw new ValidationException($errors);
         }
-    }
-
-    /**
-     * Checks a scalar payload against the parameter type hint, coercing it in
-     * place when the callable asks for loose mode. Only scalars are checked:
-     * an array, an object or a resource is left to the engine and to the model
-     * hydration.
-     *
-     * @throws ValidationException
-     */
-    private static function validateType(mixed &$value, ParameterContext $context, int $mask): void
-    {
-        $scalars = $mask & (Masks::INT | Masks::FLOAT | Masks::STRING | Masks::BOOL | Masks::NULL);
-
-        if ($scalars === 0) {
-            return;
-        }
-
-        if ($value !== null && ! is_scalar($value)) {
-            // An array, an object or a resource is left to the engine and to
-            // the model hydration that owns the class arms
-            return;
-        }
-
-        if ((Masks::of($value) & $scalars) !== 0) {
-            return;
-        }
-
-        if ($value !== null && self::coerceScalar($value, $scalars & ~Masks::NULL, $context->configs->strict)) {
-            return;
-        }
-
-        $type = $context->parameter->getType();
-        $errors = [];
-
-        ErrorMessages::addFieldError(
-            ErrorMessages::TYPE,
-            null,
-            $context->fieldName,
-            null,
-            $value,
-            $errors,
-            $type === null ? null : ErrorMessages::expectedForHint($type),
-            $context->sensitive,
-        );
-
-        throw new ValidationException($errors);
-    }
-
-    /**
-     * Whether the scalar arms accept the value, coercing it in place when
-     * $strict is false. A string-only arm takes a boolean as the word, where
-     * the engine would write "1"/""; the other scalars coerce in the loose
-     * int, float, string order, and the boolean bit is kept out of that mask
-     * so its truthiness never stands in for the spellings coerceBool() takes.
-     */
-    private static function coerceScalar(mixed &$value, int $mask, bool $strict): bool
-    {
-        if (
-            ! $strict
-            && ($mask & Masks::STRING) !== 0
-            && ($mask & (Masks::INT | Masks::FLOAT | Masks::BOOL)) === 0
-        ) {
-            $rewritten = Coercion::stringArmRewrite($value);
-
-            if ($rewritten !== null) {
-                $value = $rewritten;
-
-                return true;
-            }
-        }
-
-        $scalarMask = $mask & ~Masks::BOOL;
-
-        if ($scalarMask !== 0) {
-            $coerced = Coercion::verifyScalar($value, $scalarMask, $strict);
-
-            if ($coerced !== null) {
-                $value = $coerced;
-
-                return true;
-            }
-        }
-
-        if (! $strict && ($mask & Masks::BOOL) !== 0) {
-            $bool = Coercion::coerceBool($value);
-
-            if ($bool !== null) {
-                $value = $bool;
-
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * The builtin arms of a parameter type hint: 'mixed' accepts every type,
-     * and an intersection carries no builtin arm of its own.
-     */
-    private static function typeMask(?ReflectionType $type): int
-    {
-        if ($type === null) {
-            return 0;
-        }
-
-        $arms = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
-        $mask = $type->allowsNull() ? Masks::NULL : 0;
-
-        foreach ($arms as $arm) {
-            if ($arm instanceof ReflectionIntersectionType || ! $arm->isBuiltin()) {
-                continue;
-            }
-
-            if ($arm->getName() === 'mixed') {
-                return Masks::ALL_BITS;
-            }
-
-            if ($arm->getName() === 'iterable') {
-                $mask |= Masks::ARRAY | Masks::OBJECT;
-
-                continue;
-            }
-
-            $mask |= Masks::forName($arm->getName());
-        }
-
-        return $mask;
-    }
-
-    /**
-     * Whether the parameter carries #[\SensitiveParameter] or the library's
-     * own #[Sensitive], either of which keeps its value out of every message
-     * call() renders itself. Only the engine attribute reaches the stack
-     * trace: it substitutes the argument with a SensitiveParameterValue.
-     */
-    private static function isSensitiveParameter(ReflectionParameter $parameter): bool
-    {
-        return (
-            $parameter->getAttributes(Sensitive::class) !== []
-            || $parameter->getAttributes(\SensitiveParameter::class) !== []
-        );
     }
 
     /**

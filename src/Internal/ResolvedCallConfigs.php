@@ -11,7 +11,8 @@ use ReflectionFunctionAbstract;
 /**
  * The #[CallConfigs] of a callable — a function, a method or a closure —
  * resolved from its attribute into plain values. A callable without the
- * attribute keeps the declared defaults, strict included.
+ * attribute keeps the declared defaults; an undeclared strict leaves the
+ * mode to the run.
  *
  * Only the attribute of the callable itself is read: a method does not
  * inherit the #[ModelConfigs] of its class, since that one configures the
@@ -36,7 +37,7 @@ final class ResolvedCallConfigs
         public readonly bool $strToLower,
         public readonly bool $strToUpper,
         public readonly bool $stripWhitespace,
-        public readonly bool $strict,
+        public readonly ?bool $strict,
     ) {}
 
     /**
@@ -51,7 +52,7 @@ final class ResolvedCallConfigs
         $strToLower = false;
         $strToUpper = false;
         $stripWhitespace = false;
-        $strict = true;
+        $strict = null;
 
         $attributes = $callable->getAttributes(CallConfigs::class);
 
@@ -89,6 +90,12 @@ final class ResolvedCallConfigs
 
                         break;
                     default: // strToLower, strToUpper, stripWhitespace, strict
+                        if ($index === 4 && $value === null) {
+                            // strict: null declares nothing; the run decides
+                            // the mode
+                            break;
+                        }
+
                         if (! is_bool($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\Strictify\CallConfigs::__construct(): Argument #%d ($%s) must be of type bool, %s given',
@@ -121,6 +128,26 @@ final class ResolvedCallConfigs
         }
 
         return new self($generator, $strToLower, $strToUpper, $stripWhitespace, $strict);
+    }
+
+    /**
+     * The configs with the strict mode in force: a mode the attribute
+     * declares wins, an undeclared one follows the run, and the strict_types
+     * of the calling file at the top.
+     */
+    public function effective(): self
+    {
+        if ($this->strict !== null) {
+            return $this;
+        }
+
+        return new self(
+            $this->aliasGenerator,
+            $this->strToLower,
+            $this->strToUpper,
+            $this->stripWhitespace,
+            RunState::mode(),
+        );
     }
 
     /**

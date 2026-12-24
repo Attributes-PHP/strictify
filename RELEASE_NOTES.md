@@ -2,6 +2,68 @@
 
 ## Unreleased
 
+### `call()` takes a `$strict` argument
+
+`call()` takes a `$strict` argument that sets the strictness of the scalar parameters of the callable for one run. It defaults to `null`, which falls through to the next level. A `#[CallConfigs(strict:)]` of the callable always wins, so the argument only applies when the attribute leaves `strict` null or is absent. A `call()` nested in the run does not inherit the mode: it resolves its own, from its `$strict` argument, the `#[CallConfigs(strict:)]` of its callable and the `strict_types` of the file that writes it. Model parameters keep their own `#[ModelConfigs]` either way.
+
+```php
+call(fn (int $amount): int => $amount, ['amount' => '100'], strict: false); // 100
+call(#[CallConfigs(strict: true)] fn (int $amount): int => $amount, ['amount' => '100'], strict: false); // ValidationException
+```
+
+### The strict mode of a run
+
+A scalar parameter of a `call()` target takes its mode from the first of three levels: the `#[CallConfigs(strict:)]` of the callable, the `$strict` argument of the call, then the `strict_types` of the file that calls `call()`. A `CallConfigs` that declares nothing leaves `strict` null, and the mode a level resolves to still reaches the config-aware constraints of a parameter through `isStrict()`. `CallConfigs::isStrict()` and `ModelConfigs::isStrict()` always return a `bool`: an undeclared mode reports the one in force, the enclosing run and the `strict_types` of the caller at the top.
+
+```php
+#[CallConfigs(strict: false)]
+function withdraw(int $amount): int { return $amount; }
+
+call('withdraw', ['amount' => '100']); // 100, the attribute says so
+call('withdraw', ['amount' => '100'], strict: true); // 100, the attribute still wins
+```
+
+A callable that declares no `strict` follows the argument, and then the file: a caller in a file with `declare(strict_types=1)` rejects `'100'` under `amount`, a caller without it coerces. **BC note:** a scalar parameter used to be strict by default whatever the file said, so a call from a file without `strict_types` now coerces where it used to report `Must be integer`. Pass `strict: true` to keep the rejection.
+
+```php
+// in a file without declare(strict_types=1)
+call(fn (int $amount): int => $amount, ['amount' => '100']); // 100
+call(fn (int $amount): int => $amount, ['amount' => '100'], strict: true); // ValidationException
+```
+
+`ModelConfigs::$strict` is `?bool` and `null` by default. A model that declares nothing takes its mode from the run that validates it: the `$strict` argument of the `call()` that hydrates it when the model is a parameter of that call, then the `strict_types` of the file that started the run. `isStrict()` keeps reporting the mode in force.
+
+```php
+class Draft extends BaseModel { public int $id; }
+
+#[ModelConfigs(strict: true)]
+class Post extends BaseModel { public int $id; }
+
+validate(['id' => '1'], new Post);                                        // ValidationException: the attribute wins
+validate(['id' => '1'], new Draft);                                       // follows the file's strict_types
+call(fn (Draft $draft) => $draft, ['draft' => ['id' => '1']], strict: true); // ValidationException: the call says so
+```
+
+**BC note:** a model used to be strict whatever the file said. In a file without `declare(strict_types=1)` it now coerces where it used to report `Must be integer`. Declare `#[ModelConfigs(strict: true)]` to keep the rejection.
+
+### `call()` and `validate()` leave the payload untouched
+
+`call()` no longer writes a coerced or normalized value back into `$params`. The callable receives it, and the caller's array keeps what it passed.
+
+```php
+$payload = ['age' => '30'];
+call(fn (int $age): int => $age, $payload, strict: false); // 30
+$payload; // ['age' => '30']
+```
+
+`validate()` no longer writes a coerced, normalized or hydrated value back into the payload array. The model receives it, and the caller's array keeps what it passed. This covers scalar coercions, string normalizations, enum and `DateTime` coercions, nested model hydration and element coercions inside `#[Sequence]` / `#[Dict]` arrays.
+
+```php
+$payload = ['age' => '30', 'address' => ['city' => 'Lisbon']];
+validate($payload, $model); // loose mode
+$payload; // unchanged
+```
+
 ### `#[Depends]` marks the consuming parameter or property
 
 `Attributes\Strictify\Depends` now targets a parameter or a `BaseModel` property, not a function or method. The definition it resolves must be a callable factory: `call()` invokes it and injects the result. A point without the marker takes the definition as it is, a closure included.
@@ -26,9 +88,34 @@ A marked property is built when the payload leaves the key out, and it reads its
   call('ship', [], $container); // the 'rows' factory is handed the built PDO
   ```
 
+  A factory parameter declaring a `BaseModel` class hydrates an array definition into that model, through the same `validate()` flow a `call()` parameter goes through. Its errors carry the definition id as their prefix.
+
+  ```php
+  $definitions = [
+      'post' => ['title' => 'Hello'],
+      'name' => fn (Post $post): string => strtolower($post->title),
+  ];
+
+  call('slug', [], $definitions); // 'hello', from the hydrated Post
+  ```
+
+  Every other argument passes the type check of its parameter, under the `#[CallConfigs]` of the factory. Strict, the default, requires the declared type. Loose coerces a scalar. A mismatch is a `ValidationException` under the definition id, not an engine `TypeError`. A built value of a marked parameter is checked the same way.
+
+  ```php
+  $definitions = [
+      'count' => '30',
+      'double' => #[CallConfigs(strict: false)] fn (int $count): int => $count * 2,
+  ];
+
+  call('run', [], $definitions); // 60
+
+  $strict = ['count' => '30', 'double' => fn (int $count): int => $count * 2];
+  call('run', [], $strict); // ValidationException: ['count' => ['Must be integer']]
+  ```
+
   A required parameter without a definition is an `InvalidBaseModelException`, and a parameter taken by reference is rejected. The container is handed the `ReflectionParameter` of the factory parameter it resolves, so a subclass can route it with a marker of its own.
 
-- `#[Depends]` takes a `cache` flag, `false` by default. Every build files its value under the field name for the run, and a point carrying the flag reuses the filed value instead of calling the factory again. The flag belongs to the point, so an `#[Alias]` lets two consumers read one definition while only one of them caches it. A later run builds again, since the value belongs to the `$dependencies` it was built from, and `Depends::clearCache()` drops the filed values mid-run.
+- `#[Depends]` takes a `cache` flag, `false` by default. Every build files its value under the field name for the run, and a point carrying the flag reuses the filed value instead of calling the factory again. The flag belongs to the point, so an `#[Alias]` lets two consumers read one definition while only one of them caches it. A later top-level run builds again, since the value belongs to the run it was built in, and `Depends::cacheClear()` drops the filed values mid-run. A nested `call()` shares the file of the run it was called from, so a factory that calls `call()` itself still reads what its caller filed. `Depends::cacheScope(per: 'request')` widens the lifetime to the request: a later run reuses what an earlier one built, a model property included, until `cacheClear()` or the request end drops it. `per: 'run'` is the default, and an unknown value is a `ValueError`. Changing the scope drops the filed values, so the new lifetime starts from an empty file.
 
   ```php
   $container = new Container(['mailer' => fn (): Mailer => new Mailer()]);
@@ -36,7 +123,7 @@ A marked property is built when the payload leaves the key out, and it reads its
   function ship(#[Depends(cache: true)] Mailer $mailer) {}
 
   call('ship', [], $container);
-  Depends::clearCache(); // the next injection builds a new Mailer
+  Depends::cacheClear(); // the next injection builds a new Mailer
   ```
 
 - `Exceptions\InvalidDependencyException` is new: thrown when a point marked `#[Depends]` holds a definition it cannot build. The marker asks for a callable factory, so a plain value there is a wiring mistake. It extends `\Error` and implements `StrictifyThrowable`.
@@ -108,7 +195,7 @@ $user->toDict(includeNulls: false); // ['name' => 'John']
 
 ### `CallConfigs`
 
-`Attributes\Strictify\CallConfigs`: the options of a `call()` target, declared on the function, the method or the closure itself. It takes five options — `aliasGenerator`, `strToLower`, `strToUpper`, `stripWhitespace` and `strict` — and applies each one to the parameters the way `ModelConfigs` applies it to the properties of a model: a parameter reads its key from the generated name, keeps its `#[Alias]` when it declares one, and hands over the normalized string. `extra` and `stopAtFirstError` describe a model payload as a whole and stay with `ModelConfigs`, so `#[CallConfigs(extra: 'forbid')]` reports `Unknown named parameter $extra`. `ModelConfigs` targets a class alone; a callable takes `CallConfigs`.
+`Attributes\Strictify\CallConfigs`: the options of a `call()` target, declared on the function, the method or the closure itself. It takes five options — `aliasGenerator`, `strToLower`, `strToUpper`, `stripWhitespace` and `strict`, the last one `?bool` and `null` by default — and applies each one to the parameters the way `ModelConfigs` applies it to the properties of a model: a parameter reads its key from the generated name, keeps its `#[Alias]` when it declares one, and hands over the normalized string. `extra` and `stopAtFirstError` describe a model payload as a whole and stay with `ModelConfigs`, so `#[CallConfigs(extra: 'forbid')]` reports `Unknown named parameter $extra`. `ModelConfigs` targets a class alone; a callable takes `CallConfigs`.
 
 ```php
 #[CallConfigs(stripWhitespace: true, strToLower: true)]

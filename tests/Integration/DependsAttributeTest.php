@@ -255,7 +255,7 @@ it('drops the cached fields on demand', function () {
 
     expect(call(fn (#[Depends(cache: true)] int $value): int => $value, [], ['value' => $factory]))->toBe(1);
 
-    Depends::clearCache();
+    Depends::cacheClear();
 
     expect(call(fn (#[Depends(cache: true)] int $value): int => $value, [], ['value' => $factory]))->toBe(2);
 });
