@@ -17,7 +17,9 @@ use Attributes\Strictify\Internal\Dependencies;
  *
  * The cache flag files every build under the field name for the run, and a
  * point carrying it reuses the filed value instead of calling the factory
- * again. Depends::clearCache() drops the filed values mid-run.
+ * again. A nested call() shares the file of the run it was called from.
+ * Depends::cacheScope(per: 'request') widens the lifetime to the request,
+ * and Depends::cacheClear() drops the filed values mid-run.
  */
 #[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]
 readonly class Depends
@@ -29,7 +31,23 @@ readonly class Depends
         $this->cache = $cache;
     }
 
-    public static function clearCache(): void
+    /**
+     * The lifetime of the values #[Depends(cache: true)] factories file:
+     * 'run' (the default) drops them when a run starts, 'request' keeps them
+     * across runs until cacheClear(). Changing the scope drops the filed
+     * values, so the new lifetime starts from an empty file.
+     *
+     * @throws \ValueError when $per is neither 'run' nor 'request'
+     */
+    public static function cacheScope(string $per = 'run'): void
+    {
+        Dependencies::cacheScope($per);
+    }
+
+    /**
+     * Drops the filed values, whatever the cache scope.
+     */
+    public static function cacheClear(): void
     {
         Dependencies::clearCache();
     }

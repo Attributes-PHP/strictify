@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify;
 
+use Attributes\Strictify\Internal\RunState;
+
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final class ModelConfigs
 {
@@ -21,7 +23,7 @@ final class ModelConfigs
 
     private ?string $extra = null;
 
-    private bool $strict = true;
+    private ?bool $strict = null;
 
     private bool $stopAtFirstError = false;
 
@@ -33,7 +35,7 @@ final class ModelConfigs
         bool $strToUpper = false,
         bool $stripWhitespace = false,
         ?string $extra = null,
-        bool $strict = true,
+        ?bool $strict = null,
         bool $stopAtFirstError = false,
     ) {
         if ($aliasGenerator !== null) {
@@ -59,7 +61,10 @@ final class ModelConfigs
         $this->strToUpper = $strToUpper;
         $this->stripWhitespace = $stripWhitespace;
         $this->extra = $extra === null ? null : strtolower($extra);
-        $this->strict = $strict;
+        // isStrict() always reports a mode: an undeclared one resolves
+        // through the run in force, and the strict_types of the calling
+        // file at the top
+        $this->strict = $strict ?? RunState::mode();
         $this->stopAtFirstError = $stopAtFirstError;
     }
 
@@ -90,7 +95,7 @@ final class ModelConfigs
 
     public function isStrict(): bool
     {
-        return $this->strict;
+        return $this->strict ?? RunState::mode();
     }
 
     public function isStopAtFirstError(): bool

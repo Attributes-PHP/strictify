@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify;
 
+use Attributes\Strictify\Internal\RunState;
+
 #[\Attribute(\Attribute::TARGET_FUNCTION | \Attribute::TARGET_METHOD)]
 final class CallConfigs
 {
@@ -17,14 +19,14 @@ final class CallConfigs
 
     private bool $stripWhitespace = false;
 
-    private bool $strict = true;
+    private ?bool $strict = null;
 
     public function __construct(
         ?string $aliasGenerator = null,
         bool $strToLower = false,
         bool $strToUpper = false,
         bool $stripWhitespace = false,
-        bool $strict = true,
+        ?bool $strict = null,
     ) {
         if ($aliasGenerator !== null) {
             $normalized = strtolower($aliasGenerator);
@@ -41,7 +43,10 @@ final class CallConfigs
         $this->strToLower = $strToLower;
         $this->strToUpper = $strToUpper;
         $this->stripWhitespace = $stripWhitespace;
-        $this->strict = $strict;
+        // isStrict() always reports a mode: an undeclared one resolves
+        // through the run in force, and the strict_types of the calling
+        // file at the top
+        $this->strict = $strict ?? RunState::mode();
     }
 
     public function getAliasGenerator(): ?string
@@ -66,6 +71,6 @@ final class CallConfigs
 
     public function isStrict(): bool
     {
-        return $this->strict;
+        return $this->strict ?? RunState::mode();
     }
 }

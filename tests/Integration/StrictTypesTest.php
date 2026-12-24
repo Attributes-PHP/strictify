@@ -47,8 +47,8 @@ describe('strict_types declaration', function () {
                 ->toThrow(ValidationException::class);
         });
 
-        it('rejects a loose scalar parameter in a file that declares no strict types', function () {
-            expect(fn () => call_bool_flag())->toThrow(ValidationException::class);
+        it('coerces a scalar parameter without the attribute in a file that declares no strict types', function () {
+            expect(call_bool_flag())->toBeTrue();
         });
     });
 

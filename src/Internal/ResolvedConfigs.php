@@ -36,7 +36,7 @@ final class ResolvedConfigs
         public readonly bool $strToUpper,
         public readonly bool $stripWhitespace,
         public readonly string $extra,
-        public readonly bool $strict,
+        public readonly ?bool $strict,
         public readonly bool $stopAtFirstError,
     ) {}
 
@@ -56,7 +56,7 @@ final class ResolvedConfigs
         $strToUpper = false;
         $stripWhitespace = false;
         $extra = null;
-        $strict = true;
+        $strict = null;
         $stopAtFirstError = false;
 
         $attribute = null;
@@ -125,6 +125,12 @@ final class ResolvedConfigs
 
                         break;
                     default: // strToLower, strToUpper, stripWhitespace, strict, stopAtFirstError
+                        if ($index === 5 && $value === null) {
+                            // strict: null declares nothing; the run decides
+                            // the mode
+                            break;
+                        }
+
                         if (! is_bool($value)) {
                             throw new InvalidBaseModelException(sprintf(
                                 'Attributes\\Strictify\\ModelConfigs::__construct(): Argument #%d ($%s) must be of type bool, %s given',
@@ -174,8 +180,32 @@ final class ResolvedConfigs
     }
 
     /**
-     * Materializes the configs as a ModelConfigs instance (hook argument),
-     * with the per-class resolved extra.
+     * The configs with the strict mode in force: a mode the attribute
+     * declares wins, an undeclared one follows the run that validates the
+     * model, and the strict_types of the calling file at the top. The
+     * cached instance keeps the declaration; the run decides per
+     * validation.
+     */
+    public function effective(): self
+    {
+        if ($this->strict !== null) {
+            return $this;
+        }
+
+        return new self(
+            $this->aliasGenerator,
+            $this->strToLower,
+            $this->strToUpper,
+            $this->stripWhitespace,
+            $this->extra,
+            RunState::mode(),
+            $this->stopAtFirstError,
+        );
+    }
+
+    /**
+     * Materializes the configs as a ModelConfigs instance (hook argument,
+     * config-aware constraint), with the per-class resolved extra.
      */
     public function toModelConfigs(): ModelConfigs
     {

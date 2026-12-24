@@ -47,7 +47,9 @@ final class Hydrator
     public static function hydrate(array $rawData, BaseModel $model, ?string $parentPath = null): BaseModel
     {
         $class = $model::class;
-        $configs = ResolvedConfigs::resolve($class);
+        // The run decides the mode of a model that declares no
+        // #[ModelConfigs(strict:)]
+        $configs = ResolvedConfigs::resolve($class)->effective();
         $hooksOverridden = self::overridesHooks($class);
 
         if ($hooksOverridden) {
@@ -87,8 +89,13 @@ final class Hydrator
         array &$errors,
         ?string $parentPath,
     ): bool {
-        // Nested models re-enter here; past the depth limit the run stops
-        // with a catchable exception instead of exhausting the stack
+        // Nested models re-enter here with the declared configs of their
+        // own class; the run decides the mode of one that declares no
+        // #[ModelConfigs(strict:)]
+        $configs = $configs->effective();
+
+        // past the depth limit the run stops with a catchable exception
+        // instead of exhausting the stack
         DepthGuard::enter();
 
         try {

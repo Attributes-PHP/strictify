@@ -6,6 +6,7 @@ namespace Attributes\Strictify;
 
 use Attributes\Strictify\Internal\DepthGuard;
 use Attributes\Strictify\Internal\Hydrator;
+use Attributes\Strictify\Internal\RunState;
 
 /**
  * Validates a raw data array against the type hints and attributes of a
@@ -14,6 +15,9 @@ use Attributes\Strictify\Internal\Hydrator;
  * $maxDepth caps how deeply the payload may nest models or array shapes
  * (default 512); past the limit a MaxDepthException is thrown instead of
  * exhausting the stack.
+ *
+ * The run validates in the strict_types of the file that calls validate(),
+ * unless the model declares its own #[ModelConfigs(strict:)].
  *
  * @throws Exceptions\ValidationException when any field fails validation
  * @throws Exceptions\MaxDepthException when the payload nests too deeply
@@ -24,7 +28,13 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
         throw new \ValueError(sprintf('Argument #3 ($maxDepth) must be greater than 0, %d given', $maxDepth));
     }
 
-    return DepthGuard::withLimit($maxDepth, static fn (): BaseModel => Hydrator::hydrate($rawData, $model));
+    $previous = RunState::enter(null);
+
+    try {
+        return DepthGuard::withLimit($maxDepth, static fn (): BaseModel => Hydrator::hydrate($rawData, $model));
+    } finally {
+        RunState::restore($previous);
+    }
 }
 
 /**
@@ -59,11 +69,22 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
  * invoked, with the definitions its own parameters name as its arguments,
  * and the result is injected, while any other point takes the definition as
  * it is, a closure included. A marker carrying cache: true reuses the value
- * an earlier point of the same field built during the run. The source of a
- * call also answers for the properties of a model the call hydrates, and a
- * Container receives the declaration behind every id it resolves.
+ * an earlier point of the same field built during the run; a nested call()
+ * shares that file, and Depends::cacheScope(per: 'request') keeps it across
+ * runs. The source of a call also answers for the properties of a model the
+ * call hydrates, and a Container receives the declaration behind every id it
+ * resolves.
  *
  * $maxDepth applies to the validation of the model arguments (default 512).
+ *
+ * $strict sets the strictness of the scalar parameters of the callable for
+ * one run, when its #[CallConfigs] leaves strict undeclared: true requires
+ * the declared type, false coerces like a loose-mode property. It defaults
+ * to null, which falls through to the strict_types of the file that calls
+ * call(). A #[CallConfigs(strict:)] of the callable always wins, and model
+ * parameters keep their own #[ModelConfigs] either way. A call() nested in
+ * the run does not inherit the mode: it resolves its own, from its $strict
+ * argument and the strict_types of the file that writes it.
  *
  * @throws Exceptions\CallException when a required sensitive parameter has no value
  * @throws Exceptions\ValidationException when a parameter fails validation
@@ -73,14 +94,21 @@ function call(
     array $params,
     array|Container $dependencies = [],
     int $maxDepth = DepthGuard::DEFAULT_LIMIT,
+    ?bool $strict = null,
 ): mixed {
     if ($maxDepth < 1) {
         throw new \ValueError(sprintf('Argument #4 ($maxDepth) must be greater than 0, %d given', $maxDepth));
     }
 
-    return DepthGuard::withLimit($maxDepth, static fn (): mixed => Internal\Caller::call(
-        $function,
-        $params,
-        $dependencies,
-    ));
+    $previous = RunState::enter($strict);
+
+    try {
+        return DepthGuard::withLimit($maxDepth, static fn (): mixed => Internal\Caller::call(
+            $function,
+            $params,
+            $dependencies,
+        ));
+    } finally {
+        RunState::restore($previous);
+    }
 }

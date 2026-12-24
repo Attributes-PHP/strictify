@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Internal;
 
+use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Container;
 use Attributes\Strictify\Depends;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
@@ -12,9 +13,11 @@ use Attributes\Strictify\Exceptions\MaxDepthException;
 use Attributes\Strictify\Exceptions\NotFoundException;
 use Attributes\Strictify\Fields\Alias;
 use Closure;
+use ReflectionClass;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
 use ReflectionMethod;
+use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionProperty;
 
@@ -24,11 +27,17 @@ use ReflectionProperty;
  * model resolves the properties its payload leaves empty from the same
  * source. A point marked #[Depends] — a parameter of the call() target or a
  * property of a hydrated model — has its definition built by a callable
- * factory; every other point takes the definition as it is.
+ * factory; every other point takes the definition as it is, a factory
+ * parameter declaring a BaseModel class hydrating an array into that model.
+ * Every argument a factory resolves passes the type check of its parameter,
+ * under the #[CallConfigs] of the factory.
  *
  * Every build is filed under the field name it resolved for the rest of the
  * run, and a marker carrying cache: true reads that file instead of building
- * again. The file is dropped at each run start and by Depends::clearCache().
+ * again. The file is dropped when an outermost run starts, by
+ * Depends::cacheClear(), and when the cache scope changes; a nested call()
+ * shares the file of the run it was called from, and the request scope keeps
+ * the filed values across runs.
  *
  * @internal
  */
@@ -47,16 +56,35 @@ final class Dependencies
     private static array $cache = [];
 
     /**
+     * The call() runs in progress. A nested run shares the cache of the run
+     * it was called from, so only the outermost one starts from an empty
+     * file.
+     */
+    private static int $callDepth = 0;
+
+    /**
+     * The lifetime of the filed values: false drops them when a run starts,
+     * true keeps them for the request until Depends::cacheClear().
+     */
+    private static bool $perRequest = false;
+
+    /**
      * Applies $source for the duration of one run and restores the previous
      * one afterwards, so a call() inside a callable starts with its own
      * source. A cached factory value is built against one source: it lives
-     * for one run, so the file is dropped at each run start.
+     * for one run in the default scope. A nested run reuses the values the
+     * run it was called from filed, so only the outermost run starts from an
+     * empty file, and the request scope keeps them across runs.
      *
      * @param  array<int|string, mixed>|Container|null  $source
      */
     public static function withSource(array|Container|null $source, callable $run): mixed
     {
-        self::clearCache();
+        if (self::$callDepth === 0 && ! self::$perRequest) {
+            self::clearCache();
+        }
+
+        self::$callDepth++;
 
         $previous = self::$source;
         self::$source = $source;
@@ -64,13 +92,42 @@ final class Dependencies
         try {
             return $run();
         } finally {
+            self::$callDepth--;
             self::$source = $previous;
         }
     }
 
     /**
-     * Drops the filed values, at each run start and on demand through
-     * Depends::clearCache().
+     * The lifetime of the filed values: 'run' (the default) drops them when
+     * a run starts, 'request' keeps them across runs until
+     * Depends::cacheClear(). Changing the scope drops the filed values, so
+     * the new lifetime starts from an empty file; setting the same scope
+     * twice is a no-op.
+     *
+     * @throws \ValueError when $per is neither 'run' nor 'request'
+     */
+    public static function cacheScope(string $per): void
+    {
+        $perRequest = match (strtolower($per)) {
+            'run' => false,
+            'request' => true,
+            default => throw new \ValueError(sprintf(
+                'Attributes\\Strictify\\Depends::cacheScope(): Argument #1 ($per) must be "request" or "run", "%s" given',
+                $per,
+            )),
+        };
+
+        if ($perRequest !== self::$perRequest) {
+            self::clearCache();
+        }
+
+        self::$perRequest = $perRequest;
+    }
+
+    /**
+     * Drops the filed values: on demand through Depends::cacheClear(), when
+     * an outermost run starts in the default scope, and when the cache scope
+     * changes.
      */
     public static function clearCache(): void
     {
@@ -281,6 +338,10 @@ final class Dependencies
             return [];
         }
 
+        // A factory that declares no strict follows the run it builds in,
+        // the way a parameter of the call() target does
+        $configs = ResolvedCallConfigs::resolve($reflection)->effective();
+
         $factoryName = $reflection->getName();
         $arguments = [];
 
@@ -298,7 +359,7 @@ final class Dependencies
             }
 
             $id = self::factoryArgumentId($parameter, $factoryName);
-            $argument = self::factoryArgument($parameter, $id, $source, $factoryName);
+            $argument = self::factoryArgument($parameter, $id, $source, $factoryName, $configs);
 
             if ($argument !== null) {
                 $arguments[$parameter->getName()] = $argument;
@@ -357,7 +418,12 @@ final class Dependencies
      * parameter name the call itself needs. A parameter the source holds no
      * definition for is skipped when it declares a default, and fails when
      * it is required. A parameter marked #[Depends] is built like any other
-     * marked point; an unmarked one receives the definition as it is.
+     * marked point; an unmarked one receives the definition as it is, a
+     * model parameter hydrating an array into the model it declares.
+     *
+     * Either way the argument passes the type check of its parameter, under
+     * the #[CallConfigs] of the factory: strict requires the declared type,
+     * loose coerces a scalar, and a mismatch reports under $id.
      *
      * @param  array<int|string, mixed>|Container  $source
      * @return mixed the argument, or null when the parameter keeps its default
@@ -367,6 +433,7 @@ final class Dependencies
         string $id,
         array|Container $source,
         string $factoryName,
+        ResolvedCallConfigs $configs,
     ): mixed {
         $depends = $parameter->getAttributes(Depends::class) !== [];
         $caches = $depends && self::parameterCaches($parameter);
@@ -393,15 +460,88 @@ final class Dependencies
             ));
         }
 
-        if (! $depends) {
-            return $fetched['value'];
+        if ($depends) {
+            $value = self::build($fetched['value'], $source, 'factory parameter', $id);
+
+            self::storeValue($id, $value);
+        } else {
+            $value = self::hydrateFactoryDefinition($parameter, $id, $fetched['value']);
         }
 
-        $value = self::build($fetched['value'], $source, 'factory parameter', $id);
-
-        self::storeValue($id, $value);
+        ParameterTypeCheck::check(
+            $parameter,
+            $id,
+            ParameterTypeCheck::isSensitive($parameter),
+            $configs->strict,
+            $value,
+        );
 
         return $value;
+    }
+
+    /**
+     * The model class a factory parameter declares, or null when its hint
+     * names anything else. Only a plain class hint hydrates: a union, an
+     * intersection or a builtin arm keeps its definition as it is, since the
+     * engine owns those.
+     */
+    private static function factoryParameterModel(ReflectionParameter $parameter): ?string
+    {
+        $type = $parameter->getType();
+
+        if (! $type instanceof ReflectionNamedType || $type->isBuiltin()) {
+            return null;
+        }
+
+        $name = $type->getName();
+
+        if (strcasecmp($name, 'self') === 0) {
+            $class = $parameter->getDeclaringClass()?->getName();
+        } elseif (strcasecmp($name, 'parent') === 0) {
+            $class = $parameter->getDeclaringClass()?->getParentClass()?->getName();
+        } else {
+            $class = ltrim($name, '\\');
+
+            // class_exists() autoloads, so a model the run has not loaded
+            // yet still hydrates
+            if (! class_exists($class)) {
+                return null;
+            }
+        }
+
+        if ($class === null || ! is_a($class, BaseModel::class, true)) {
+            return null;
+        }
+
+        return $class;
+    }
+
+    /**
+     * Hydrates an array definition into the model a factory parameter
+     * declares, through the same validate() flow a call() parameter goes
+     * through, so the factory receives the same model either way. The errors
+     * travel under $id, the definition the parameter resolved. A definition
+     * that is not an array, or a parameter that declares no model class, is
+     * handed over as it is.
+     */
+    private static function hydrateFactoryDefinition(
+        ReflectionParameter $parameter,
+        string $id,
+        mixed $definition,
+    ): mixed {
+        if (! is_array($definition)) {
+            return $definition;
+        }
+
+        $class = self::factoryParameterModel($parameter);
+
+        if ($class === null) {
+            return $definition;
+        }
+
+        $model = (new ReflectionClass($class))->newInstanceWithoutConstructor();
+
+        return Hydrator::hydrate($definition, $model, $id);
     }
 
     /**

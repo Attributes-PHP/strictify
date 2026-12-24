@@ -21,7 +21,8 @@ function direct_bool_flag(): bool
     return $flag('yes');
 }
 
-// No #[CallConfigs]: strict by default, like validate()
+// No #[CallConfigs] and no $strict: the file omits strict_types, so call()
+// coerces like the engine does for a direct call from here
 function call_bool_flag(): bool
 {
     // @mago-ignore lint:no-boolean-flag-parameter
