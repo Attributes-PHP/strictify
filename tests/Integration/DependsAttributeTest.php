@@ -21,15 +21,15 @@ use ReflectionProperty;
 
 use function Attributes\Strictify\call;
 
-it('marks a parameter and a property, and the cache flag is readable', function () {
-    $parameter = (new ReflectionFunction(fn (#[Depends(cache: true)] int $value) => $value))->getParameters()[0];
+it('marks a parameter and a property, and the useCache flag is readable', function () {
+    $parameter = (new ReflectionFunction(fn (#[Depends(useCache: true)] int $value) => $value))->getParameters()[0];
     $property = (new ReflectionProperty(DependsMarkedModel::class, 'service'))->getAttributes(Depends::class);
 
     expect($parameter->getAttributes(Depends::class))->toHaveCount(1);
     expect($property)->toHaveCount(1);
 
-    expect($parameter->getAttributes(Depends::class)[0]->newInstance()->cache)->toBeTrue();
-    expect($property[0]->newInstance()->cache)->toBeFalse();
+    expect($parameter->getAttributes(Depends::class)[0]->newInstance()->useCache)->toBeTrue();
+    expect($property[0]->newInstance()->useCache)->toBeFalse();
 });
 
 it('builds the definition of a marked parameter', function () {
@@ -188,7 +188,7 @@ it('builds a field shared by two marked parameters once with the flag', function
         return ++$calls;
     };
 
-    $target = fn (#[Depends(cache: true)] int $one, #[Depends(cache: true)]
+    $target = fn (#[Depends(useCache: true)] int $one, #[Depends(useCache: true)]
         #[Alias('one')] int $two): array => [$one, $two];
 
     expect(call($target, [], ['one' => $factory]))->toBe([1, 1]);
@@ -212,7 +212,7 @@ it('reuses the value an unmarked point of the field built', function () {
         return ++$calls;
     };
 
-    $target = fn (#[Depends] int $one, #[Depends(cache: true)]
+    $target = fn (#[Depends] int $one, #[Depends(useCache: true)]
         #[Alias('one')] int $two): array => [$one, $two];
 
     expect(call($target, [], ['one' => $factory]))->toBe([1, 1]);
@@ -227,7 +227,7 @@ it('builds again in a later run with another factory', function () {
         return 'v'.++$builds;
     };
 
-    $target = fn (#[Depends] string $name, #[Depends(cache: true)]
+    $target = fn (#[Depends] string $name, #[Depends(useCache: true)]
         #[Alias('name')] string $cached): string => "{$name}/{$cached}";
 
     expect(call($target, [], ['name' => $factory]))->toBe('v1/v1');
@@ -240,7 +240,7 @@ it('keeps the cached field for one run', function () {
         return ++$calls;
     };
 
-    $target = fn (#[Depends(cache: true)] int $one, #[Depends(cache: true)]
+    $target = fn (#[Depends(useCache: true)] int $one, #[Depends(useCache: true)]
         #[Alias('one')] int $two): array => [$one, $two];
 
     expect(call($target, [], ['one' => $factory]))->toBe([1, 1]);
@@ -253,11 +253,11 @@ it('drops the cached fields on demand', function () {
         return ++$calls;
     };
 
-    expect(call(fn (#[Depends(cache: true)] int $value): int => $value, [], ['value' => $factory]))->toBe(1);
+    expect(call(fn (#[Depends(useCache: true)] int $value): int => $value, [], ['value' => $factory]))->toBe(1);
 
     Depends::cacheClear();
 
-    expect(call(fn (#[Depends(cache: true)] int $value): int => $value, [], ['value' => $factory]))->toBe(2);
+    expect(call(fn (#[Depends(useCache: true)] int $value): int => $value, [], ['value' => $factory]))->toBe(2);
 });
 
 it('hands the container definition over for the marked point to build', function () {
@@ -378,7 +378,7 @@ final class DependsCachedModel extends BaseModel
 {
     public string $name;
 
-    #[Depends(cache: true)]
+    #[Depends(useCache: true)]
     public DependsService $service;
 }
 

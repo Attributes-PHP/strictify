@@ -2,6 +2,51 @@
 
 ## Unreleased
 
+### `Fields\Dependency` provides a field value
+
+`Attributes\Strictify\Fields\Dependency` lets an attribute provide a field value. `Constraint` is optional.
+
+```php
+final class ResolvedValue implements Dependency {
+    private string $fieldName;
+
+    public function setFieldName(string $fieldName): void { $this->fieldName = $fieldName; }
+    public function resolve(): mixed { return $this->fieldName; }
+}
+
+validate(['value' => 'payload'], $model); // payload wins, resolve() never runs
+validate([], $model);                     // resolve() provides the value
+```
+
+`Dependency` requires `setFieldName(string $fieldName): void`. The engine calls it before `resolve()` with the resolved alias or field name. Implementations provide a public `resolve()` method returning `mixed`. Its signature is not declared, so required typed dependency parameters remain valid. The engine calls `resolve()` like a callable factory. Parameters resolve from the active dependencies as-is unless they are marked `#[Depends]`. The method's `#[CallConfigs]` controls argument validation.
+
+The payload always wins. `resolve()` runs only when the payload omits the key, exactly like a definition. The returned value still replaces the declared default. Native type validation runs on it. An attribute implementing both `Dependency` and `Constraint` runs `validate()` and `message()` against the field's value.
+
+### `validate()` and `call()` respect readonly properties
+
+**BC note:** `validate()` and `call()` no longer bypass PHP's readonly checks when writing model properties. A readonly property is initialized once, the way `unserialize()` hydrates, but a second write throws an `Error` instead of silently overwriting it.
+
+```php
+class User extends BaseModel {
+    public readonly int $id;
+}
+
+$user = new User();
+validate(['id' => 1], $user); // ok: initialized once
+validate(['id' => 2], $user); // Error: Cannot modify readonly property User::$id
+```
+
+### `#[Depends]` renames its cache flag to `useCache`
+
+**BC note:** the `cache` flag of `#[Depends]` is renamed `useCache`, and the readonly property with it. A marker written `#[Depends(cache: true)]` no longer reads the filed values. A positional `#[Depends(true)]` is unaffected.
+
+```php
+// before
+function ship(#[Depends(cache: true)] Mailer $mailer) {}
+// after
+function ship(#[Depends(useCache: true)] Mailer $mailer) {}
+```
+
 ### `call()` takes a `$strict` argument
 
 `call()` takes a `$strict` argument that sets the strictness of the scalar parameters of the callable for one run. It defaults to `null`, which falls through to the next level. A `#[CallConfigs(strict:)]` of the callable always wins, so the argument only applies when the attribute leaves `strict` null or is absent. A `call()` nested in the run does not inherit the mode: it resolves its own, from its `$strict` argument, the `#[CallConfigs(strict:)]` of its callable and the `strict_types` of the file that writes it. Model parameters keep their own `#[ModelConfigs]` either way.
@@ -115,12 +160,12 @@ A marked property is built when the payload leaves the key out, and it reads its
 
   A required parameter without a definition is an `InvalidBaseModelException`, and a parameter taken by reference is rejected. The container is handed the `ReflectionParameter` of the factory parameter it resolves, so a subclass can route it with a marker of its own.
 
-- `#[Depends]` takes a `cache` flag, `false` by default. Every build files its value under the field name for the run, and a point carrying the flag reuses the filed value instead of calling the factory again. The flag belongs to the point, so an `#[Alias]` lets two consumers read one definition while only one of them caches it. A later top-level run builds again, since the value belongs to the run it was built in, and `Depends::cacheClear()` drops the filed values mid-run. A nested `call()` shares the file of the run it was called from, so a factory that calls `call()` itself still reads what its caller filed. `Depends::cacheScope(per: 'request')` widens the lifetime to the request: a later run reuses what an earlier one built, a model property included, until `cacheClear()` or the request end drops it. `per: 'run'` is the default, and an unknown value is a `ValueError`. Changing the scope drops the filed values, so the new lifetime starts from an empty file.
+- `#[Depends]` takes a `useCache` flag, `false` by default. Every build files its value under the field name for the run, and a point carrying the flag reuses the filed value instead of calling the factory again. The flag belongs to the point, so an `#[Alias]` lets two consumers read one definition while only one of them caches it. A later top-level run builds again, since the value belongs to the run it was built in, and `Depends::cacheClear()` drops the filed values mid-run. A nested `call()` shares the file of the run it was called from, so a factory that calls `call()` itself still reads what its caller filed. `Depends::cacheScope(per: 'request')` widens the lifetime to the request: a later run reuses what an earlier one built, a model property included, until `cacheClear()` or the request end drops it. `per: 'run'` is the default, and an unknown value is a `ValueError`. Changing the scope drops the filed values, so the new lifetime starts from an empty file.
 
   ```php
   $container = new Container(['mailer' => fn (): Mailer => new Mailer()]);
 
-  function ship(#[Depends(cache: true)] Mailer $mailer) {}
+  function ship(#[Depends(useCache: true)] Mailer $mailer) {}
 
   call('ship', [], $container);
   Depends::cacheClear(); // the next injection builds a new Mailer

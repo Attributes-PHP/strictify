@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Attributes\Strictify\Internal;
 
 use Attributes\Strictify\BaseModel;
+use Attributes\Strictify\CallConfigs;
 use Attributes\Strictify\Container;
 use Attributes\Strictify\Depends;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
@@ -12,6 +13,8 @@ use Attributes\Strictify\Exceptions\InvalidDependencyException;
 use Attributes\Strictify\Exceptions\MaxDepthException;
 use Attributes\Strictify\Exceptions\NotFoundException;
 use Attributes\Strictify\Fields\Alias;
+use Attributes\Strictify\Fields\ConfigAwareConstraint;
+use Attributes\Strictify\ModelConfigs;
 use Closure;
 use ReflectionClass;
 use ReflectionFunction;
@@ -33,8 +36,8 @@ use ReflectionProperty;
  * under the #[CallConfigs] of the factory.
  *
  * Every build is filed under the field name it resolved for the rest of the
- * run, and a marker carrying cache: true reads that file instead of building
- * again. The file is dropped when an outermost run starts, by
+ * run, and a marker carrying useCache: true reads that file instead of
+ * building again. The file is dropped when an outermost run starts, by
  * Depends::cacheClear(), and when the cache scope changes; a nested call()
  * shares the file of the run it was called from, and the request scope keeps
  * the filed values across runs.
@@ -136,7 +139,7 @@ final class Dependencies
 
     /**
      * The value an earlier build of the run filed under $id, if any. Every
-     * build files its value, so a cache: true marker reuses what an earlier
+     * build files its value, so a useCache: true marker reuses what an earlier
      * point of the field produced; a marker without the flag never reads
      * the file.
      *
@@ -160,7 +163,7 @@ final class Dependencies
     }
 
     /**
-     * Whether the parameter's #[Depends] marker carries cache: true, as a
+     * Whether the parameter's #[Depends] marker carries useCache: true, as a
      * positional or a named argument.
      */
     public static function parameterCaches(ReflectionParameter $parameter): bool
@@ -169,7 +172,7 @@ final class Dependencies
     }
 
     /**
-     * Whether the property's #[Depends] marker carries cache: true.
+     * Whether the property's #[Depends] marker carries useCache: true.
      */
     public static function propertyCaches(ReflectionProperty $property): bool
     {
@@ -183,7 +186,7 @@ final class Dependencies
     {
         foreach ($attributes as $attribute) {
             foreach ($attribute->getArguments() as $key => $value) {
-                if (is_string($key) && strcasecmp($key, 'cache') !== 0) {
+                if (is_string($key) && strcasecmp($key, 'useCache') !== 0) {
                     continue;
                 }
 
@@ -284,15 +287,18 @@ final class Dependencies
      * callable factory: it is invoked, with the definitions its own
      * parameters name as its arguments, and the result is the value. A
      * definition that is not callable is an InvalidDependencyException,
-     * reported against the marked point.
+     * reported against the marked point. A run without a dependency source
+     * resolves every definition as missing.
      *
-     * @param  array<int|string, mixed>|Container  $source
+     * @param  array<int|string, mixed>|Container|null  $source
      *
      * @throws InvalidDependencyException when the definition is not callable
      * @throws MaxDepthException when a chain of factories nests too deeply
      */
-    public static function build(mixed $definition, array|Container $source, string $kind, ?string $id): mixed
+    public static function build(mixed $definition, array|Container|null $source, string $kind, ?string $id): mixed
     {
+        $source ??= [];
+
         if (! is_callable($definition)) {
             throw new InvalidDependencyException(sprintf(
                 'The #[Depends] %s needs a callable factory for "%s", %s given.',
@@ -319,6 +325,31 @@ final class Dependencies
         } finally {
             DepthGuard::leave();
         }
+    }
+
+    /**
+     * Resolves the value an attribute implementing Fields\Dependency provides
+     * for a field: setFieldName() receives the resolved field name first,
+     * then resolve() is called like a callable factory — its parameters
+     * resolve from the active dependencies as-is unless they are marked
+     * #[Depends], under the #[CallConfigs] of the method. The source of the
+     * run, which a plain validate() leaves without one.
+     *
+     * @param  ModelConfigs|CallConfigs  $configs  the configs of what the
+     *                                             attribute constrains
+     */
+    public static function resolveProvider(
+        object $provider,
+        string $fieldName,
+        ModelConfigs|CallConfigs $configs,
+    ): mixed {
+        if ($provider instanceof ConfigAwareConstraint) {
+            $provider->setConfigs($configs);
+        }
+
+        $provider->setFieldName($fieldName);
+
+        return self::build([$provider, 'resolve'], self::$source, 'constraint', $fieldName);
     }
 
     /**

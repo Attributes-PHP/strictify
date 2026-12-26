@@ -15,7 +15,7 @@ use Attributes\Strictify\Internal\Dependencies;
  * compile-time error in the extension; the pure attribute refuses the
  * target when instantiated.
  *
- * The cache flag files every build under the field name for the run, and a
+ * The useCache flag files every build under the field name for the run, and a
  * point carrying it reuses the filed value instead of calling the factory
  * again. A nested call() shares the file of the run it was called from.
  * Depends::cacheScope(per: 'request') widens the lifetime to the request,
@@ -24,15 +24,15 @@ use Attributes\Strictify\Internal\Dependencies;
 #[\Attribute(\Attribute::TARGET_PARAMETER | \Attribute::TARGET_PROPERTY)]
 readonly class Depends
 {
-    public bool $cache;
+    public bool $useCache;
 
-    public function __construct(bool $cache = false)
+    public function __construct(bool $useCache = false)
     {
-        $this->cache = $cache;
+        $this->useCache = $useCache;
     }
 
     /**
-     * The lifetime of the values #[Depends(cache: true)] factories file:
+     * The lifetime of the values #[Depends(useCache: true)] factories file:
      * 'run' (the default) drops them when a run starts, 'request' keeps them
      * across runs until cacheClear(). Changing the scope drops the filed
      * values, so the new lifetime starts from an empty file.
