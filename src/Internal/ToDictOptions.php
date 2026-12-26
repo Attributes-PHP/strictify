@@ -17,6 +17,8 @@ final class ToDictOptions
         public readonly bool $includeNulls,
         public readonly bool $useAlias,
         public readonly string $mode,
+        public readonly bool $includeNoSerialize = false,
+        public readonly bool $includeUnset = true,
     ) {}
 
     public function keepsNulls(): bool

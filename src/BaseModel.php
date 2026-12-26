@@ -52,12 +52,23 @@ abstract class BaseModel
      * $includeNulls keeps null values when set (the default) and drops every
      * null field when it is false. The flag propagates into nested models;
      * null elements of an array are always kept, so a list keeps its shape.
+     *
+     * $includeNoSerialize keeps #[NoSerialize] properties when set and omits
+     * them by default, including in nested models and arrays.
+     *
+     * $includeUnset keeps every property when set (the default); when false,
+     * the properties validate() did not write — those still holding their
+     * class default because the payload omitted them — are dropped. The flag
+     * propagates into nested models. Dynamic properties from
+     * ModelConfigs extra: 'allow' are always kept.
      */
     public function toDict(
         bool $includeSensitive = false,
         bool $useAlias = false,
         string $mode = 'json',
         bool $includeNulls = true,
+        bool $includeNoSerialize = false,
+        bool $includeUnset = true,
     ): array {
         if ($mode !== 'json' && $mode !== 'php') {
             throw new \ValueError(sprintf(
@@ -66,6 +77,14 @@ abstract class BaseModel
             ));
         }
 
-        return ToDict::serialize($this, $includeSensitive, $useAlias, $mode, $includeNulls);
+        return ToDict::serialize(
+            $this,
+            $includeSensitive,
+            $useAlias,
+            $mode,
+            $includeNulls,
+            $includeNoSerialize,
+            $includeUnset,
+        );
     }
 }
