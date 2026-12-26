@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Attributes\Strictify\Tests\Integration;
 
+use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Internal\CaseConvert;
 use Attributes\Strictify\Internal\Coercion;
 use Attributes\Strictify\Internal\Masks;
+use Attributes\Strictify\Internal\SetProperties;
 use Attributes\Strictify\Internal\Value;
 use stdClass;
 use Stringable;
@@ -157,6 +159,35 @@ describe('Masks', function () {
         [new stdClass, Masks::OBJECT],
         [null, Masks::NULL],
     ]);
+});
+
+describe('SetProperties', function () {
+    it('reports a property as unset until validate() marks it as written', function () {
+        $model = new class extends BaseModel {
+            public string $name = 'default';
+        };
+
+        expect(SetProperties::isSet($model, 'name'))->toBeFalse();
+
+        SetProperties::mark($model, 'name');
+
+        expect(SetProperties::isSet($model, 'name'))->toBeTrue();
+        expect(SetProperties::isSet($model, 'other'))->toBeFalse();
+    });
+
+    it('tracks the marked properties of each model instance separately', function () {
+        $a = new class extends BaseModel {
+            public string $name = 'default';
+        };
+        $b = new class extends BaseModel {
+            public string $name = 'default';
+        };
+
+        SetProperties::mark($a, 'name');
+
+        expect(SetProperties::isSet($a, 'name'))->toBeTrue();
+        expect(SetProperties::isSet($b, 'name'))->toBeFalse();
+    });
 });
 
 describe('Coercion::coerceBool', function () {

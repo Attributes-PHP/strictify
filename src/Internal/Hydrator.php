@@ -8,6 +8,7 @@ use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
 use Attributes\Strictify\Exceptions\ValidationException;
 use Attributes\Strictify\Fields\Dependency;
+use Attributes\Strictify\Fields\NoSerialize;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -26,7 +27,7 @@ final class Hydrator
      * compiled type plan and the instantiated constraints, all static per
      * class, so the walk and the field-name resolution run once per class.
      *
-     * @var array<string, list<array{property: ReflectionProperty, name: string, fieldName: string, hasDefault: bool, sensitive: bool, plan: TypePlan, constraints: list<object>}>>
+     * @var array<string, list<array{property: ReflectionProperty, name: string, fieldName: string, hasDefault: bool, sensitive: bool, noSerialize: bool, plan: TypePlan, constraints: list<object>}>>
      */
     private static array $entriesCache = [];
 
@@ -263,10 +264,18 @@ final class Hydrator
             if ($entry['property']->isReadOnly()) {
                 $entry['property']->setValue($model, $value);
 
+                if ($entry['hasDefault']) {
+                    SetProperties::mark($model, $entry['name']);
+                }
+
                 continue;
             }
 
             $model->{$entry['name']} = $value;
+
+            if ($entry['hasDefault']) {
+                SetProperties::mark($model, $entry['name']);
+            }
         }
 
         self::checkExtraFields($rawData, $model, $configs, $parentPath, $errors);
@@ -278,7 +287,7 @@ final class Hydrator
      * The prepared property entries of the model class hierarchy,
      * cached per class and alias generator.
      *
-     * @return list<array{property: ReflectionProperty, name: string, fieldName: string, hasDefault: bool, sensitive: bool, plan: TypePlan, constraints: list<object>}>
+     * @return list<array{property: ReflectionProperty, name: string, fieldName: string, hasDefault: bool, sensitive: bool, noSerialize: bool, plan: TypePlan, constraints: list<object>}>
      */
     public static function entriesFor(string $cacheKey, string $class, ?string $generator): array
     {
@@ -344,6 +353,7 @@ final class Hydrator
                     'fieldName' => $fieldName,
                     'hasDefault' => $property->hasDefaultValue(),
                     'sensitive' => ErrorMessages::isSensitive($property),
+                    'noSerialize' => $property->getAttributes(NoSerialize::class) !== [],
                     'plan' => $plan,
                     'constraints' => $constraints,
                 ];

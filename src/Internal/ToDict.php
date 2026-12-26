@@ -10,11 +10,13 @@ use ReflectionProperty;
 /**
  * Serializes a BaseModel into an array: public properties only,
  * uninitialized properties skipped, #[Sensitive] properties omitted unless
- * requested, DateTimeInterface values formatted as strings (using the
- * property's #[DateTime] constraint format and timezone when declared),
- * nested models recursed with their own alias generator. Dynamic properties
- * (ModelConfigs extra: 'allow') follow the declared ones under their own
- * name, since they carry no Alias and can never be #[Sensitive].
+ * requested, #[NoSerialize] properties omitted unless requested, properties
+ * that validate() did not write (still holding their class default) dropped
+ * when includeUnset is false, DateTimeInterface values formatted as strings
+ * (using the property's #[DateTime] constraint format and timezone when
+ * declared), nested models recursed with their own alias generator. Dynamic
+ * properties (ModelConfigs extra: 'allow') follow the declared ones under
+ * their own name, since they carry no Alias and can never be #[Sensitive].
  *
  * The two modes differ on the values that carry a type: in 'json' mode a
  * DateTimeInterface becomes its formatted string and an enum its backing
@@ -38,7 +40,7 @@ final class ToDict
     private const DEFAULT_OUTPUT_FORMAT = 'Y-m-d\TH:i:sP';
 
     /**
-     * @var array<string, list<array{property: ReflectionProperty, name: string, fieldName: string, sensitive: bool}>>
+     * @var array<string, list<array{property: ReflectionProperty, name: string, fieldName: string, hasDefault: bool, sensitive: bool, noSerialize: bool}>>
      */
     private static array $entryCache = [];
 
@@ -48,8 +50,17 @@ final class ToDict
         bool $useAlias,
         string $mode = 'json',
         bool $includeNulls = true,
+        bool $includeNoSerialize = false,
+        bool $includeUnset = true,
     ): array {
-        return self::serializeWith($model, new ToDictOptions($includeSensitive, $includeNulls, $useAlias, $mode));
+        return self::serializeWith($model, new ToDictOptions(
+            includeSensitive: $includeSensitive,
+            includeNulls: $includeNulls,
+            useAlias: $useAlias,
+            mode: $mode,
+            includeNoSerialize: $includeNoSerialize,
+            includeUnset: $includeUnset,
+        ));
     }
 
     private static function serializeWith(BaseModel $model, ToDictOptions $options): array
@@ -68,6 +79,22 @@ final class ToDict
                 $declared[$entry['name']] = true;
 
                 if ($entry['sensitive'] && ! $options->includeSensitive) {
+                    continue;
+                }
+
+                // #[NoSerialize] fields are omitted unless explicitly requested
+                if ($entry['noSerialize'] && ! $options->includeNoSerialize) {
+                    continue;
+                }
+
+                // Properties with a class default that validate() did not
+                // write (the payload omitted them, so they still hold the
+                // default) are dropped unless includeUnset is set
+                if (
+                    ! $options->includeUnset
+                    && $entry['hasDefault']
+                    && ! SetProperties::isSet($model, $entry['name'])
+                ) {
                     continue;
                 }
 
@@ -279,7 +306,7 @@ final class ToDict
      * The prepared property entries of a model class hierarchy, cached per
      * class and alias generator.
      *
-     * @return list<array{property: ReflectionProperty, name: string, fieldName: string, sensitive: bool}>
+     * @return list<array{property: ReflectionProperty, name: string, fieldName: string, hasDefault: bool, sensitive: bool, noSerialize: bool}>
      */
     private static function entries(string $class, ?string $generator): array
     {
@@ -296,7 +323,9 @@ final class ToDict
                 'property' => $entry['property'],
                 'name' => $entry['name'],
                 'fieldName' => $entry['fieldName'],
+                'hasDefault' => $entry['hasDefault'],
                 'sensitive' => $entry['sensitive'],
+                'noSerialize' => $entry['noSerialize'],
             ];
         }
 

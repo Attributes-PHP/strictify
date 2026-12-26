@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### `#[NoSerialize]` omits a property from `toDict()`
+
+`Attributes\Strictify\Fields\NoSerialize` marks a property for omission from `toDict()`. The new fifth argument `includeNoSerialize` defaults to `false`. Pass `includeNoSerialize: true` to serialize the marked properties, including in nested models and arrays.
+
+```php
+class User extends BaseModel {
+    public string $name;
+
+    #[NoSerialize]
+    public string $internal;
+}
+
+$user->toDict();                         // marked properties are omitted
+$user->toDict(includeNoSerialize: true); // marked properties are included
+```
+
+### `toDict()` gains an `$includeUnset` argument
+
+`BaseModel::toDict()` now declares `toDict(bool $includeSensitive = false, bool $useAlias = false, string $mode = 'json', bool $includeNulls = true, bool $includeNoSerialize = false, bool $includeUnset = true): array`. Set `includeUnset` to `false` to drop every property the payload omitted during `validate()` — those still holding their class default. The flag propagates into nested models. Dynamic properties from `extra: 'allow'` are always kept.
+
+```php
+$user->toDict();                    // ['name' => 'John', 'nickname' => 'default']
+$user->toDict(includeUnset: false); // ['name' => 'John']
+```
+
 ### `Fields\Dependency` provides a field value
 
 `Attributes\Strictify\Fields\Dependency` lets an attribute provide a field value. `Constraint` is optional.
