@@ -68,7 +68,7 @@ function validate(array $rawData, BaseModel $model, int $maxDepth = DepthGuard::
  * the definition named after it built by a callable factory: the factory is
  * invoked, with the definitions its own parameters name as its arguments,
  * and the result is injected, while any other point takes the definition as
- * it is, a closure included. A marker carrying cache: true reuses the value
+ * it is, a closure included. A marker carrying useCache: true reuses the value
  * an earlier point of the same field built during the run; a nested call()
  * shares that file, and Depends::cacheScope(per: 'request') keeps it across
  * runs. The source of a call also answers for the properties of a model the

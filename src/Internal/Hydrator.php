@@ -7,6 +7,7 @@ namespace Attributes\Strictify\Internal;
 use Attributes\Strictify\BaseModel;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
 use Attributes\Strictify\Exceptions\ValidationException;
+use Attributes\Strictify\Fields\Dependency;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -117,8 +118,11 @@ final class Hydrator
         foreach (self::entriesFor($cacheKey, $model::class, $configs->aliasGenerator) as $entry) {
             $fieldName = $entry['fieldName'];
             $fromContainer = false;
+            $fromPayload = array_key_exists($fieldName, $rawData);
+            $hasValue = $fromPayload;
+            $value = $fromPayload ? $rawData[$fieldName] : null;
 
-            if (! array_key_exists($fieldName, $rawData)) {
+            if (! $fromPayload) {
                 // A model hydrated by call() resolves an empty property from
                 // the container of that run: the payload always wins, and the
                 // container is only asked for a value the payload leaves out.
@@ -127,28 +131,44 @@ final class Hydrator
                 if ($fetched['found']) {
                     $value = $fetched['value'];
                     $fromContainer = true;
-                } else {
-                    if ($entry['hasDefault']) {
+                    $hasValue = true;
+                }
+            }
+
+            // The payload always wins: a dependency attribute provides the
+            // value only when the payload omits the key, exactly like a
+            // definition
+            if (! $fromPayload) {
+                foreach ($entry['constraints'] as $constraint) {
+                    if (! $constraint instanceof Dependency) {
                         continue;
                     }
 
-                    ErrorMessages::addFieldError(
-                        ErrorMessages::REQUIRED,
-                        $parentPath,
-                        $fieldName,
-                        $entry['property'],
-                        null,
-                        $errors,
-                    );
+                    $value = Dependencies::resolveProvider($constraint, $fieldName, $configs->toModelConfigs());
+                    $fromContainer = true;
+                    $hasValue = true;
+                }
+            }
 
-                    if ($configs->stopAtFirstError) {
-                        return false;
-                    }
-
+            if (! $hasValue) {
+                if ($entry['hasDefault']) {
                     continue;
                 }
-            } else {
-                $value = $rawData[$fieldName];
+
+                ErrorMessages::addFieldError(
+                    ErrorMessages::REQUIRED,
+                    $parentPath,
+                    $fieldName,
+                    $entry['property'],
+                    null,
+                    $errors,
+                );
+
+                if ($configs->stopAtFirstError) {
+                    return false;
+                }
+
+                continue;
             }
 
             // String normalizations run before the type check, so
@@ -232,6 +252,17 @@ final class Hydrator
             // and cannot be written; the standard write path runs the set
             // hook of hooked properties
             if (self::isVirtual($entry['property'])) {
+                continue;
+            }
+
+            // Readonly properties go through the reflection write path so
+            // PHP's readonly checks run: a direct write from outside the
+            // class scope cannot initialize one. The reflection write
+            // initializes an uninitialized readonly property once, the way
+            // unserialize() hydrates it, and a second write throws an Error
+            if ($entry['property']->isReadOnly()) {
+                $entry['property']->setValue($model, $value);
+
                 continue;
             }
 

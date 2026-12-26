@@ -11,6 +11,7 @@ use Attributes\Strictify\Exceptions\CallException;
 use Attributes\Strictify\Exceptions\InvalidBaseModelException;
 use Attributes\Strictify\Exceptions\ValidationException;
 use Attributes\Strictify\Fields\Alias;
+use Attributes\Strictify\Fields\Dependency;
 use Attributes\Strictify\Fields\Union;
 use ReflectionClass;
 use ReflectionFunction;
@@ -31,10 +32,12 @@ use ReflectionUnionType;
  *   positional dependency.
  *
  * A parameter carrying #[Depends] has the definition it resolves built by a
- * callable factory, and a marker carrying cache: true reuses the value an
+ * callable factory, and a marker carrying useCache: true reuses the value an
  * earlier point of the same field built during the run; a nested call()
  * shares that file. An unmarked parameter takes the definition as it is, a
- * closure included.
+ * closure included. An attribute implementing Fields\Dependency provides the
+ * value the parameter takes when the payload omits its key, exactly like a
+ * definition; the payload always wins.
  *
  * A parameter carrying #[Alias] reads its entries and reports its errors under
  * the alias name instead of its own; without one, the #[CallConfigs]
@@ -135,12 +138,40 @@ final class Caller
                 $value = $argument['value'];
 
                 if ($context !== null) {
-                    self::validateParameter($context, $value);
+                    self::validateParameter($context, $value, $argument['fromPayload']);
                 }
 
                 $arguments = self::append($arguments, $value, $parameter, $gap);
 
                 continue;
+            }
+
+            // The payload and the dependencies source hold no value for the
+            // parameter: a dependency attribute provides it, exactly like a
+            // definition
+            if ($context !== null && self::parameterHasDependency($parameter)) {
+                $constraints = Constraints::ofParameter($parameter, $context->callable->getName());
+                [$value, $provided] = self::resolveDependencies($context, $constraints, null);
+
+                if ($provided) {
+                    if ($hint['unsatisfiable'] && $value !== null) {
+                        self::throwMissingClasses($context, $hint['missing']);
+                    }
+
+                    ParameterTypeCheck::check(
+                        $parameter,
+                        $context->fieldName,
+                        $context->sensitive,
+                        $context->configs->strict,
+                        $value,
+                    );
+
+                    self::runParameterConstraints($context, $value, $constraints);
+
+                    $arguments = self::append($arguments, $value, $parameter, $gap);
+
+                    continue;
+                }
             }
 
             if ($parameter->isOptional()) {
@@ -158,7 +189,7 @@ final class Caller
                 $value = $positional['value'];
 
                 if ($variadicContext !== null) {
-                    self::validateParameter($variadicContext, $value);
+                    self::validateParameter($variadicContext, $value, true);
                 }
 
                 $arguments[] = $value;
@@ -177,7 +208,7 @@ final class Caller
                     : $positional['value'];
 
                 if ($variadicContext !== null) {
-                    self::validateParameter($variadicContext, $value);
+                    self::validateParameter($variadicContext, $value, false);
                 }
 
                 $arguments[] = $value;
@@ -527,8 +558,31 @@ final class Caller
             $raw = $sources->nextParams($context->parameter);
         }
 
+        $fromPayload = $raw !== null;
+
         if ($raw === null) {
             $raw = self::resolveDependency($sources, $context->parameter, $context->fieldName);
+        }
+
+        // The payload always wins: a dependency attribute provides the value
+        // only when the payload omits the key, exactly like a definition
+        if (! $fromPayload && self::parameterHasDependency($context->parameter)) {
+            $constraints = Constraints::ofParameter($context->parameter, $context->callable->getName());
+            [$value, $provided] = self::resolveDependencies($context, $constraints, null);
+
+            if ($provided) {
+                ParameterTypeCheck::check(
+                    $context->parameter,
+                    $context->fieldName,
+                    $context->sensitive,
+                    $context->configs->strict,
+                    $value,
+                );
+
+                self::runParameterConstraints($context, $value, $constraints);
+
+                return ['value' => $value];
+            }
         }
 
         if ($raw === null) {
@@ -547,7 +601,7 @@ final class Caller
 
         if ($rawData instanceof $modelClass) {
             // An already built model is passed through as it is
-            self::validateParameter($context, $rawData);
+            self::validateParameter($context, $rawData, $fromPayload);
 
             return ['value' => $rawData];
         }
@@ -557,7 +611,7 @@ final class Caller
         if (! is_array($rawData) && ($fromUnion || ($nullable && $rawData === null))) {
             // Another arm of the hint may accept the payload: an arm of the
             // union, or the null arm of a nullable hint
-            self::validateParameter($context, $rawData);
+            self::validateParameter($context, $rawData, $fromPayload);
 
             return ['value' => $rawData];
         }
@@ -574,7 +628,7 @@ final class Caller
 
         $hydrated = Hydrator::hydrate($rawData, $model, $context->fieldName);
 
-        self::validateParameter($context, $hydrated);
+        self::validateParameter($context, $hydrated, $fromPayload);
 
         return ['value' => $hydrated];
     }
@@ -582,9 +636,11 @@ final class Caller
     /**
      * The value for a parameter that is not a model: the params entry named
      * after its field, the next positional params entry, a dependency named
-     * after its field, then the next positional dependency.
+     * after its field, then the next positional dependency. fromPayload
+     * tells the payload entries from the ones the dependencies source
+     * provided: a dependency attribute resolves only for the latter.
      *
-     * @return array{value: mixed}|null
+     * @return array{value: mixed, fromPayload: bool}|null
      */
     private static function parameterArgument(
         ?ParameterContext $context,
@@ -595,24 +651,30 @@ final class Caller
             $named = self::named($sources->params, $context->fieldName);
 
             if ($named !== null) {
-                return $named;
+                return ['value' => $named['value'], 'fromPayload' => true];
             }
         }
 
         $positional = $sources->nextParams($parameter);
 
         if ($positional !== null) {
-            return $positional;
+            return ['value' => $positional['value'], 'fromPayload' => true];
         }
 
-        return self::resolveDependency($sources, $parameter, $context?->fieldName);
+        $dependency = self::resolveDependency($sources, $parameter, $context?->fieldName);
+
+        if ($dependency === null) {
+            return null;
+        }
+
+        return ['value' => $dependency['value'], 'fromPayload' => false];
     }
 
     /**
      * The value a parameter takes from the dependencies source: the entry
      * named after its field, then the next positional entry. A parameter
      * marked #[Depends] has its definition built by a callable factory, and a
-     * marker carrying cache: true answers from the value an earlier point of
+     * marker carrying useCache: true answers from the value an earlier point of
      * the field filed; an unmarked parameter takes the definition as it is.
      * Returns null when the source holds no definition for the parameter; a
      * factory that failed leaves an exception pending.
@@ -718,16 +780,35 @@ final class Caller
      * Applies the string normalizations, the type hint and the constraint
      * attributes of a parameter to the value it takes, reporting a failure
      * under the parameter's field name like validate() reports a property one.
+     * A dependency attribute of the parameter resolves the value when it
+     * comes from the dependencies source ($fromPayload false), replacing the
+     * definition in place of the payload; the payload always wins.
      *
      * @throws ValidationException
      */
-    private static function validateParameter(ParameterContext $context, mixed &$value): void
+    private static function validateParameter(ParameterContext $context, mixed &$value, bool $fromPayload = true): void
     {
+        $provided = false;
+        $constraints = null;
+
+        if (self::parameterHasDependency($context->parameter)) {
+            // The attributes compile before the value is checked: a
+            // dependency attribute replaces the value the parameter takes
+            $constraints = Constraints::ofParameter($context->parameter, $context->callable->getName());
+
+            if (! $fromPayload) {
+                [$value, $provided] = self::resolveDependencies($context, $constraints, $value);
+            }
+        }
+
         $type = $context->parameter->getType();
         $mask = ParameterTypeCheck::mask($type);
 
+        // A value a dependency attribute resolved is already the value it
+        // means to hand over, so the string normalizations leave it untouched
         if (
-            is_string($value)
+            ! $provided
+            && is_string($value)
             && (
                 $context->configs->stripWhitespace
                 || $context->configs->strToLower
@@ -754,12 +835,73 @@ final class Caller
             $value,
         );
 
-        $constraints = Constraints::ofParameter($context->parameter, $context->callable->getName());
+        $constraints ??= Constraints::ofParameter($context->parameter, $context->callable->getName());
 
+        self::runParameterConstraints($context, $value, $constraints);
+    }
+
+    /**
+     * Whether the parameter carries an attribute implementing
+     * Fields\Dependency.
+     */
+    private static function parameterHasDependency(ReflectionParameter $parameter): bool
+    {
+        foreach ($parameter->getAttributes() as $attribute) {
+            $name = $attribute->getName();
+
+            if (class_exists($name) && is_subclass_of($name, Dependency::class)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolves the value each Dependency attribute of the compiled
+     * constraints provides, in declaration order: setFieldName() receives
+     * the field name first, then resolve() is called like a callable
+     * factory. The last one wins. Returns the resolved value and whether
+     * any attribute provided one.
+     *
+     * @param  list<object>  $constraints
+     * @return array{mixed, bool}
+     */
+    private static function resolveDependencies(ParameterContext $context, array $constraints, mixed $value): array
+    {
+        $provided = false;
+
+        foreach ($constraints as $constraint) {
+            if (! $constraint instanceof Dependency) {
+                continue;
+            }
+
+            $value = Dependencies::resolveProvider(
+                $constraint,
+                $context->fieldName,
+                $context->configs->toCallConfigs(),
+            );
+            $provided = true;
+        }
+
+        return [$value, $provided];
+    }
+
+    /**
+     * Runs the constraint attributes of a parameter against the value it
+     * takes, each one reporting under the parameter's field name.
+     *
+     * @param  list<object>  $constraints
+     *
+     * @throws ValidationException
+     */
+    private static function runParameterConstraints(ParameterContext $context, mixed &$value, array $constraints): void
+    {
         if ($constraints === []) {
             return;
         }
 
+        $type = $context->parameter->getType();
         $errors = [];
         $valid = true;
 

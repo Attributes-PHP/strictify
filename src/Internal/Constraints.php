@@ -45,6 +45,7 @@ use Attributes\Strictify\Fields\Constraints\Url;
 use Attributes\Strictify\Fields\Constraints\Uuid;
 use Attributes\Strictify\Fields\Constraints\Version;
 use Attributes\Strictify\Fields\Constraints\Xdigit;
+use Attributes\Strictify\Fields\Dependency;
 use Attributes\Strictify\Fields\Dict;
 use Attributes\Strictify\Fields\Intersection;
 use Attributes\Strictify\Fields\NativeConstraint;
@@ -59,8 +60,9 @@ use ReflectionProperty;
  * Collects, compiles and runs the constraint attributes of a model
  * property. Each built-in constraint carries its own validate()/error()
  * logic in its class; userland constraints implement the Constraint
- * interface; a Union declared directly on a property validates the whole
- * value through Union::validateScalar().
+ * interface; an attribute implementing Fields\Dependency provides the value
+ * the field takes; a Union declared directly on a property validates the
+ * whole value through Union::validateScalar().
  *
  * @internal
  */
@@ -160,7 +162,9 @@ final class Constraints
     /**
      * Instantiates the constraint attributes of a declaration, in declaration
      * order. Non-constraint attributes (Alias, ErrorMessage, Sensitive, the
-     * array type-hint attributes) are skipped.
+     * array type-hint attributes) are skipped. An attribute implementing
+     * Fields\Dependency is collected as well, whether or not it also
+     * implements Constraint: it provides the value the field takes.
      *
      * @param  array<ReflectionAttribute<object>>  $attributes
      * @return list<object>
@@ -180,7 +184,13 @@ final class Constraints
 
             $class = class_exists($name) ? $name : null;
 
-            if ($class !== null && is_subclass_of($class, Constraint::class)) {
+            if (
+                $class !== null
+                && (
+                    is_subclass_of($class, Constraint::class)
+                    || is_subclass_of($class, Dependency::class)
+                )
+            ) {
                 $constraints[] = self::instantiateUserland($class, $attribute);
             }
         }
@@ -494,6 +504,12 @@ final class Constraints
         ResolvedConfigs $configs,
         array &$errors,
     ): bool {
+        // A dependency-only attribute provides the value; it declares no
+        // constraint of its own
+        if ($constraint instanceof Dependency && ! $constraint instanceof Constraint) {
+            return true;
+        }
+
         // null is not a constrained value: a nullable property accepts it
         // (the type check already passed it), exactly like a missing key
         // backed by a null default. Running the constraints on null would
@@ -521,7 +537,9 @@ final class Constraints
         }
 
         if ($constraint instanceof Constraint) {
-            if ($constraint instanceof ConfigAwareConstraint) {
+            // A dependency attribute receives the configs when it resolves
+            // the value, before validate() runs
+            if ($constraint instanceof ConfigAwareConstraint && ! $constraint instanceof Dependency) {
                 $constraint->setConfigs($configs->toModelConfigs());
             }
 
@@ -570,6 +588,12 @@ final class Constraints
         ParameterContext $context,
         array &$errors,
     ): bool {
+        // A dependency-only attribute provides the value; it declares no
+        // constraint of its own
+        if ($constraint instanceof Dependency && ! $constraint instanceof Constraint) {
+            return true;
+        }
+
         $fieldName = $context->fieldName;
 
         if ($constraint instanceof Union) {
@@ -592,7 +616,9 @@ final class Constraints
         }
 
         if ($constraint instanceof Constraint) {
-            if ($constraint instanceof ConfigAwareConstraint) {
+            // A dependency attribute receives the configs when it resolves
+            // the value, before validate() runs
+            if ($constraint instanceof ConfigAwareConstraint && ! $constraint instanceof Dependency) {
                 $constraint->setConfigs($context->configs->toCallConfigs());
             }
 
