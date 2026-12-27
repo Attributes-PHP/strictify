@@ -200,9 +200,10 @@ final class Dependencies
     /**
      * Asks $source for $id: a plain array answers from its entries, a
      * Container is handed the declaration the id belongs to, so a subclass
-     * can route it with a marker of its own. A definition the source does
-     * not hold is a caught NotFoundException; any other container exception
-     * propagates as-is.
+     * can route it with a marker of its own. The container is asked whether
+     * it holds the definition first, and get() is skipped when it does not.
+     * A definition the source does not hold is a caught NotFoundException; any
+     * other container exception propagates as-is.
      *
      * @param  array<int|string, mixed>|Container  $source
      * @return array{found: bool, value: mixed}
@@ -218,6 +219,10 @@ final class Dependencies
             }
 
             return ['found' => true, 'value' => $source[$id]];
+        }
+
+        if (! $source->has($id, $reflection)) {
+            return ['found' => false, 'value' => null];
         }
 
         try {

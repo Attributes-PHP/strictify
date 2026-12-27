@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### `Container::has()` checks whether a definition exists
+
+`Attributes\Strictify\Container::has()` checks whether a definition exists without throwing. It accepts the same id and reflection declaration as `get()`. `call()` consults it before `get()` and skips `get()` when it returns `false`. A definition set to `null` still exists.
+
+```php
+$container->has('logger', $reflection);  // true
+$container->has('missing', $reflection); // false
+```
+
 ### `#[NoSerialize]` omits a property from `toDict()`
 
 `Attributes\Strictify\Fields\NoSerialize` marks a property for omission from `toDict()`. The new fifth argument `includeNoSerialize` defaults to `false`. Pass `includeNoSerialize: true` to serialize the marked properties, including in nested models and arrays.
