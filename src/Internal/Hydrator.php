@@ -138,16 +138,22 @@ final class Hydrator
 
             // The payload always wins: a dependency attribute provides the
             // value only when the payload omits the key, exactly like a
-            // definition
+            // definition. A provider that finds no value leaves the value
+            // and the flags untouched, so the declared default or the
+            // required-value rule applies
             if (! $fromPayload) {
                 foreach ($entry['constraints'] as $constraint) {
                     if (! $constraint instanceof Dependency) {
                         continue;
                     }
 
-                    $value = Dependencies::resolveProvider($constraint, $fieldName, $configs->toModelConfigs());
-                    $fromContainer = true;
-                    $hasValue = true;
+                    $resolved = Dependencies::resolveProvider($constraint, $fieldName, $configs->toModelConfigs());
+
+                    if ($resolved['found']) {
+                        $value = $resolved['value'];
+                        $fromContainer = true;
+                        $hasValue = true;
+                    }
                 }
             }
 

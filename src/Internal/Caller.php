@@ -862,7 +862,9 @@ final class Caller
      * constraints provides, in declaration order: setFieldName() receives
      * the field name first, then resolve() is called like a callable
      * factory. The last one wins. Returns the resolved value and whether
-     * any attribute provided one.
+     * any attribute provided one. A provider that finds no value leaves
+     * the value and the flag untouched, so the declared default or the
+     * required-value rule applies.
      *
      * @param  list<object>  $constraints
      * @return array{mixed, bool}
@@ -876,12 +878,16 @@ final class Caller
                 continue;
             }
 
-            $value = Dependencies::resolveProvider(
+            $resolved = Dependencies::resolveProvider(
                 $constraint,
                 $context->fieldName,
                 $context->configs->toCallConfigs(),
             );
-            $provided = true;
+
+            if ($resolved['found']) {
+                $value = $resolved['value'];
+                $provided = true;
+            }
         }
 
         return [$value, $provided];
