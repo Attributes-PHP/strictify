@@ -728,6 +728,11 @@ describe('call function Container dependencies', function () {
 
     it('propagates a container exception', function () {
         $container = new class extends Container {
+            public function has(string|int $id, ReflectionParameter|ReflectionProperty $reflection): bool
+            {
+                return true;
+            }
+
             public function get(string|int $id, ReflectionParameter|ReflectionProperty $reflection): mixed
             {
                 throw new Error('container failure');

@@ -47,4 +47,14 @@ class Container
 
         return $this->definitions[$id];
     }
+
+    /**
+     * Whether the container holds a definition for $id, without throwing.
+     * Accepts the same id and reflection declaration as get(). A definition
+     * set to null still exists.
+     */
+    public function has(string|int $id, ReflectionParameter|ReflectionProperty $reflection): bool
+    {
+        return array_key_exists($id, $this->definitions);
+    }
 }
