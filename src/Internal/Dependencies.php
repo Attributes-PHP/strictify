@@ -200,10 +200,9 @@ final class Dependencies
     /**
      * Asks $source for $id: a plain array answers from its entries, a
      * Container is handed the declaration the id belongs to, so a subclass
-     * can route it with a marker of its own. The container is asked whether
-     * it holds the definition first, and get() is skipped when it does not.
-     * A definition the source does not hold is a caught NotFoundException; any
-     * other container exception propagates as-is.
+     * can route it with a marker of its own. A definition the source does
+     * not hold is a caught NotFoundException; any other container exception
+     * propagates as-is.
      *
      * @param  array<int|string, mixed>|Container  $source
      * @return array{found: bool, value: mixed}
@@ -219,10 +218,6 @@ final class Dependencies
             }
 
             return ['found' => true, 'value' => $source[$id]];
-        }
-
-        if (! $source->has($id, $reflection)) {
-            return ['found' => false, 'value' => null];
         }
 
         try {
@@ -338,23 +333,33 @@ final class Dependencies
      * then resolve() is called like a callable factory — its parameters
      * resolve from the active dependencies as-is unless they are marked
      * #[Depends], under the #[CallConfigs] of the method. The source of the
-     * run, which a plain validate() leaves without one.
+     * run, which a plain validate() leaves without one. A provider that
+     * cannot provide a value throws NotFoundException from resolve();
+     * Strictify catches it and the caller applies the declared default or
+     * required-value rule. Any other exception propagates as-is.
      *
      * @param  ModelConfigs|CallConfigs  $configs  the configs of what the
      *                                             attribute constrains
+     * @return array{found: bool, value: mixed}
      */
     public static function resolveProvider(
         object $provider,
         string $fieldName,
         ModelConfigs|CallConfigs $configs,
-    ): mixed {
+    ): array {
         if ($provider instanceof ConfigAwareConstraint) {
             $provider->setConfigs($configs);
         }
 
         $provider->setFieldName($fieldName);
 
-        return self::build([$provider, 'resolve'], self::$source, 'constraint', $fieldName);
+        try {
+            $value = self::build([$provider, 'resolve'], self::$source, 'constraint', $fieldName);
+        } catch (NotFoundException) {
+            return ['found' => false, 'value' => null];
+        }
+
+        return ['found' => true, 'value' => $value];
     }
 
     /**

@@ -2,14 +2,23 @@
 
 ## Unreleased
 
-### `Container::has()` checks whether a definition exists
+### Dependency providers can signal a missing value
 
-`Attributes\Strictify\Container::has()` checks whether a definition exists without throwing. It accepts the same id and reflection declaration as `get()`. `call()` consults it before `get()` and skips `get()` when it returns `false`. A definition set to `null` still exists.
+`Attributes\Strictify\Fields\Dependency` implementations can throw `Exceptions\NotFoundException` from `resolve()` when they cannot provide a value. Strictify catches it and applies the declared default or required-value rule.
 
 ```php
-$container->has('logger', $reflection);  // true
-$container->has('missing', $reflection); // false
+final class MissingValue implements Dependency {
+    public function setFieldName(string $fieldName): void {}
+
+    public function resolve(): mixed {
+        throw new NotFoundException('No value available');
+    }
+}
 ```
+
+### `Container::has()` is removed
+
+**BC note:** `Container::has()` is removed. Missing lookups throw `NotFoundException`; Strictify catches it to apply defaults and required-value rules.
 
 ### `#[NoSerialize]` omits a property from `toDict()`
 
