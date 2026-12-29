@@ -51,9 +51,11 @@ use ReflectionUnionType;
  * A parameter whose type hint names a class that does not exist can never be
  * satisfied and is reported as a field error, one message per missing class
  * arm of a union, intersection or DNF hint; a nullable hint still accepts
- * null and reports them only for a non-null value. A union hint with exactly
- * one BaseModel arm hydrates that model from an array payload and passes any
- * other payload through untouched.
+ * null and reports them only for a non-null value. A union hint tries each
+ * direct BaseModel arm until one hydrates an array payload successfully,
+ * in declaration order unless a #[Union] attribute of the parameter declares
+ * the arm order; a payload that belongs to another arm of the hint passes
+ * through untouched.
  *
  * @internal
  */
@@ -115,8 +117,8 @@ final class Caller
                     self::throwMissingClasses($context, $hint['missing']);
                 }
 
-                if ($hint['model'] !== null) {
-                    $modelArgument = self::modelArgument($hint['model'], $hint['fromUnion'], $context, $sources);
+                if ($hint['models'] !== []) {
+                    $modelArgument = self::modelArgument($hint['models'], $hint['fromUnion'], $context, $sources);
 
                     if ($modelArgument !== null) {
                         $arguments = self::append($arguments, $modelArgument['value'], $parameter, $gap);
@@ -241,12 +243,12 @@ final class Caller
     /**
      * The empty hint of a parameter whose declaration is not inspected.
      *
-     * @return array{model: ?string, fromUnion: bool, missing: list<string>, unsatisfiable: bool, nullable: bool}
+     * @return array{models: list<string>, fromUnion: bool, missing: list<string>, unsatisfiable: bool, nullable: bool}
      */
     private static function emptyHint(): array
     {
         return [
-            'model' => null,
+            'models' => [],
             'fromUnion' => false,
             'missing' => [],
             'unsatisfiable' => false,
@@ -319,7 +321,7 @@ final class Caller
 
     /**
      * Resolves the class arms of a userland parameter type hint before any
-     * value is looked up: the model to hydrate and the class names that do
+     * value is looked up: the models to hydrate and the class names that do
      * not exist.
      *
      * A hint no non-null value can satisfy is reported instead of passing
@@ -328,7 +330,7 @@ final class Caller
      * still accepts null, so its missing classes are reported only once a
      * non-null value is chosen.
      *
-     * @return array{model: ?string, fromUnion: bool, missing: list<string>, unsatisfiable: bool, nullable: bool}
+     * @return array{models: list<string>, fromUnion: bool, missing: list<string>, unsatisfiable: bool, nullable: bool}
      */
     private static function resolveHint(ReflectionParameter $parameter): array
     {
@@ -389,10 +391,10 @@ final class Caller
 
             if ($satisfiable) {
                 if (! $intersection) {
-                    // The only BaseModel arm of a union: an array payload
-                    // then hydrates one model without ambiguity.
-                    $model = null;
-                    $models = 0;
+                    // The direct BaseModel arms of a union, in hydration
+                    // order: an array payload hydrates the first arm that
+                    // accepts it.
+                    $models = [];
 
                     foreach ($arms as $arm) {
                         if ($arm instanceof ReflectionIntersectionType || $arm->isBuiltin()) {
@@ -402,13 +404,12 @@ final class Caller
                         $class = self::resolveHintClass($parameter, $arm->getName());
 
                         if ($class !== null && is_subclass_of($class, BaseModel::class)) {
-                            $model = $class;
-                            $models++;
+                            $models[] = $class;
                         }
                     }
 
-                    if ($models === 1) {
-                        $hint['model'] = $model;
+                    if ($models !== []) {
+                        $hint['models'] = $models;
                         $hint['fromUnion'] = true;
                     }
                 }
@@ -431,7 +432,7 @@ final class Caller
 
         if ($class !== null) {
             if (is_subclass_of($class, BaseModel::class)) {
-                $hint['model'] = $class;
+                $hint['models'] = [$class];
             }
 
             return $hint;
@@ -539,15 +540,22 @@ final class Caller
      * through as it is. Hydration errors carry the field name as their path
      * prefix.
      *
-     * A model that is one arm of a union hint leaves a non-array payload to
-     * the generic parameter path, since another arm of the hint may accept
-     * it. A missing payload is left to the generic parameter path either way
-     * when the parameter declares a default, so the default fills it.
+     * $models holds the BaseModel arms of the hint in hydration order. An
+     * array payload hydrates each arm in turn until one accepts it: the
+     * native declaration order applies by default, the arm order of a
+     * #[Union] attribute of the parameter takes precedence, the first
+     * successful arm wins, and when no arm accepts the payload the last
+     * arm's ValidationException is thrown. A model that is one arm of a
+     * union hint leaves a non-array payload to the generic parameter path,
+     * since another arm of the hint may accept it. A missing payload is left
+     * to the generic parameter path either way when the parameter declares
+     * a default, so the default fills it.
      *
+     * @param  list<string>  $models
      * @return array{value: mixed}|null the argument when the model took it, null when the parameter leaves it to the generic path
      */
     private static function modelArgument(
-        string $modelClass,
+        array $models,
         bool $fromUnion,
         ParameterContext $context,
         CallSources $sources,
@@ -593,13 +601,13 @@ final class Caller
             }
 
             throw new ValidationException([
-                $context->fieldName => ['Must be '.$modelClass],
+                $context->fieldName => ['Must be '.$models[0]],
             ]);
         }
 
         $rawData = $raw['value'];
 
-        if ($rawData instanceof $modelClass) {
+        if ($rawData instanceof $models[0]) {
             // An already built model is passed through as it is
             self::validateParameter($context, $rawData, $fromPayload);
 
@@ -620,17 +628,90 @@ final class Caller
             // A required model parameter with no usable payload reports its
             // own type error
             throw new ValidationException([
-                $context->fieldName => ['Must be '.$modelClass],
+                $context->fieldName => ['Must be '.$models[0]],
             ]);
         }
 
-        $model = (new ReflectionClass($modelClass))->newInstanceWithoutConstructor();
+        $tryEachModel = $fromUnion && count($models) > 1;
 
-        $hydrated = Hydrator::hydrate($rawData, $model, $context->fieldName);
+        if ($tryEachModel) {
+            $models = self::orderUnionModelArms($context->parameter, $models);
+        }
 
-        self::validateParameter($context, $hydrated, $fromPayload);
+        $validationError = null;
 
-        return ['value' => $hydrated];
+        foreach ($models as $modelClass) {
+            $model = (new ReflectionClass($modelClass))->newInstanceWithoutConstructor();
+
+            try {
+                $hydrated = Hydrator::hydrate($rawData, $model, $context->fieldName);
+
+                self::validateParameter($context, $hydrated, $fromPayload);
+            } catch (ValidationException $e) {
+                if (! $tryEachModel) {
+                    throw $e;
+                }
+
+                // The arm rejected the payload: the next arm of the union
+                // gets its own try from the original payload, and the last
+                // rejection is the error call() reports when no arm accepts
+                $validationError = $e;
+
+                continue;
+            }
+
+            return ['value' => $hydrated];
+        }
+
+        throw $validationError;
+    }
+
+    /**
+     * The hydration order of the model arms of a union hint: the native
+     * declaration order unless the parameter declares a #[Union] attribute,
+     * whose arm order takes precedence. Each class name the attribute lists
+     * moves its arm to the front, in the order the attribute declares them;
+     * the arms it does not name keep their relative order behind. Arguments
+     * that name no model arm of the hint are ignored.
+     *
+     * @param  list<string>  $models
+     * @return list<string>
+     */
+    private static function orderUnionModelArms(ReflectionParameter $parameter, array $models): array
+    {
+        $attributes = $parameter->getAttributes(Union::class);
+
+        if ($attributes === []) {
+            return $models;
+        }
+
+        $ordered = 0;
+        $count = count($models);
+
+        foreach ($attributes[0]->getArguments() as $value) {
+            if (! is_string($value)) {
+                continue;
+            }
+
+            $class = self::resolveHintClass($parameter, $value);
+
+            if ($class === null) {
+                continue;
+            }
+
+            for ($j = $ordered; $j < $count; $j++) {
+                if ($models[$j] !== $class) {
+                    continue;
+                }
+
+                [$models[$ordered], $models[$j]] = [$models[$j], $models[$ordered]];
+                $ordered++;
+
+                break;
+            }
+        }
+
+        return $models;
     }
 
     /**

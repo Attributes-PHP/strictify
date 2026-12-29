@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### A factory union with one `BaseModel` arm hydrates
+
+A dependency factory parameter whose type hint is a union with exactly one direct `BaseModel` arm hydrates an array definition into that model. Other arms still receive non-array definitions.
+
+```php
+$definitions = [
+    'post' => ['title' => 'Hello'],
+    'value' => fn (stdClass|Post $post) => $post,
+];
+```
+
+### `call()` tries each `BaseModel` arm of a union hint
+
+`call()` tries each direct `BaseModel` arm of a union until one hydrates successfully. Native type-hint declaration order applies by default. The arm order of a `#[Union]` attribute takes precedence. The first successful arm wins. If no arm accepts the payload, the last `ValidationException` is thrown.
+
+```php
+call(fn (Post|Category $payload) => $payload, ['payload' => ['name' => 'News']]);
+// returns Category, after Post rejects the payload
+```
+
+### `call()` coerces a scalar to an enum arm of a union hint
+
+`call()` coerces a scalar to an enum arm of a union type hint, the same way `validate()` coerces a model property. Backed enums accept their backing value, pure enums accept the case name. This runs in both strict and loose mode, matching the model-property behavior.
+
+```php
+enum Status: string { case Publish = 'publish'; }
+
+call(fn (int|Status $s) => $s, ['s' => 'publish'], strict: false);
+// returns Status::Publish
+```
+
 ### Dependency providers can signal a missing value
 
 `Attributes\Strictify\Fields\Dependency` implementations can throw `Exceptions\NotFoundException` from `resolve()` when they cannot provide a value. Strictify catches it and applies the declared default or required-value rule.

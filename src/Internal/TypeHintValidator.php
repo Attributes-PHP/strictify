@@ -265,9 +265,11 @@ final class TypeHintValidator
     /**
      * Resolves a scalar to an enum case: the backing value for backed enums
      * (string or int) and the case name for pure enums. Returns null when
-     * the value matches no case or has the wrong scalar type.
+     * the value matches no case or has the wrong scalar type. Shared with
+     * the parameter type check of call(), which coerces a scalar to an
+     * enum arm of a union hint the same way.
      */
-    private static function coerceEnum(mixed $value, string $class): ?\UnitEnum
+    public static function coerceEnum(mixed $value, string $class): ?\UnitEnum
     {
         if (is_subclass_of($class, \BackedEnum::class)) {
             $backingType = (string) (new \ReflectionEnum($class))->getBackingType();

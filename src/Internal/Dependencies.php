@@ -19,10 +19,11 @@ use Closure;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionFunctionAbstract;
+use ReflectionIntersectionType;
 use ReflectionMethod;
-use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionProperty;
+use ReflectionUnionType;
 
 /**
  * The dependencies of one call() run: the plain array or the Container the
@@ -521,40 +522,63 @@ final class Dependencies
     }
 
     /**
-     * The model class a factory parameter declares, or null when its hint
-     * names anything else. Only a plain class hint hydrates: a union, an
-     * intersection or a builtin arm keeps its definition as it is, since the
-     * engine owns those.
+     * The only direct BaseModel arm a factory parameter declares, or null
+     * when its hint names no model, several models or an intersection. Other
+     * arms keep their definition as it is, since the engine owns those.
      */
     private static function factoryParameterModel(ReflectionParameter $parameter): ?string
     {
         $type = $parameter->getType();
 
-        if (! $type instanceof ReflectionNamedType || $type->isBuiltin()) {
+        if ($type === null || $type instanceof ReflectionIntersectionType) {
             return null;
         }
 
-        $name = $type->getName();
+        $arms = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+        $model = null;
+        $models = 0;
 
-        if (strcasecmp($name, 'self') === 0) {
-            $class = $parameter->getDeclaringClass()?->getName();
-        } elseif (strcasecmp($name, 'parent') === 0) {
-            $class = $parameter->getDeclaringClass()?->getParentClass()?->getName();
-        } else {
-            $class = ltrim($name, '\\');
+        foreach ($arms as $arm) {
+            if ($arm instanceof ReflectionIntersectionType || $arm->isBuiltin()) {
+                continue;
+            }
 
-            // class_exists() autoloads, so a model the run has not loaded
-            // yet still hydrates
-            if (! class_exists($class)) {
-                return null;
+            $class = self::resolveFactoryArmClass($parameter, $arm->getName());
+
+            if ($class === null) {
+                continue;
+            }
+
+            if (is_a($class, BaseModel::class, true)) {
+                $model = $class;
+                $models++;
             }
         }
 
-        if ($class === null || ! is_a($class, BaseModel::class, true)) {
-            return null;
+        return $models === 1 ? $model : null;
+    }
+
+    /**
+     * Resolves one arm of a factory parameter type hint the way the engine
+     * resolves a type hint: `self` and `parent` against the declaring scope,
+     * every other name with autoloading, so a model the run has not loaded
+     * yet still hydrates. Returns null when the name does not resolve.
+     */
+    private static function resolveFactoryArmClass(ReflectionParameter $parameter, string $name): ?string
+    {
+        if (strcasecmp($name, 'self') === 0) {
+            return $parameter->getDeclaringClass()?->getName();
         }
 
-        return $class;
+        if (strcasecmp($name, 'parent') === 0) {
+            return $parameter->getDeclaringClass()?->getParentClass()?->getName();
+        }
+
+        $name = ltrim($name, '\\');
+
+        // class_exists() autoloads, so a model the run has not loaded
+        // yet still hydrates
+        return class_exists($name) ? $name : null;
     }
 
     /**
