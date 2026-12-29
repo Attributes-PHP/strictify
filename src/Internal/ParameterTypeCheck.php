@@ -60,6 +60,29 @@ final class ParameterTypeCheck
             return;
         }
 
+        if ($value !== null) {
+            // The scalar arms rejected the value: a class arm of the hint
+            // may still accept it. An enum arm coerces a scalar in both
+            // strict and loose mode, the same way validate() coerces a
+            // model property — backed enums take their backing value, pure
+            // enums take the case name.
+            $plan = TypeHintValidator::planForType($type, $parameter->getDeclaringClass()?->getName());
+
+            foreach ($plan->classes as $arm) {
+                if (! enum_exists($arm['class'])) {
+                    continue;
+                }
+
+                $case = TypeHintValidator::coerceEnum($value, $arm['class']);
+
+                if ($case !== null) {
+                    $value = $case;
+
+                    return;
+                }
+            }
+        }
+
         $errors = [];
 
         ErrorMessages::addFieldError(
